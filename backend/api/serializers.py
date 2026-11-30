@@ -948,13 +948,26 @@ class VisitSerializer(serializers.ModelSerializer):
 
 class ExpenseSerializer(serializers.ModelSerializer):
     soEmail = serializers.CharField(source='soemail_id')
-    soName = serializers.CharField(source='soemail.name', read_only=True, default='')
+    soName = serializers.SerializerMethodField()
     rejectReason = serializers.CharField(source='rejectreason', required=False, allow_null=True, allow_blank=True)
     companyId = serializers.CharField(source='companyid_id')
     createdAt = serializers.DateTimeField(source='createdat', read_only=True)
-    verifiedBy = serializers.CharField(source='verified_by.name', read_only=True, default=None)
+    verifiedBy = serializers.SerializerMethodField()
     verifiedAt = serializers.DateTimeField(source='verified_at', read_only=True, default=None)
     kmTravelled = serializers.FloatField(source='km_travelled', required=False, default=0.0)
+    remarks = serializers.CharField(required=False, allow_blank=True, default='')
+
+    def get_soName(self, obj):
+        try:
+            return obj.soemail.name if obj.soemail_id and obj.soemail else ''
+        except Exception:
+            return ''
+
+    def get_verifiedBy(self, obj):
+        try:
+            return obj.verified_by.name if obj.verified_by_id and obj.verified_by else None
+        except Exception:
+            return None
 
     class Meta:
         model = Expense

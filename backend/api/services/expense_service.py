@@ -5,7 +5,6 @@ from django.utils import timezone
 from api.models import Expense
 from core.models import User
 from api.serializers import ExpenseSerializer
-from api.views_logs import log_activity_internal
 
 class ExpenseService:
     """
@@ -57,6 +56,11 @@ class ExpenseService:
 
         if company_id:
             payload['companyId'] = company_id
+        elif not payload.get('companyId') and getattr(user, 'companyid_id', None):
+            payload['companyId'] = user.companyid_id
+
+        if 'remarks' not in payload or payload.get('remarks') is None:
+            payload['remarks'] = ''
 
         target_email = data.get('soEmail') or data.get('so_email') or data.get('employee_email')
         user_role = (getattr(user, 'role', '') or '').upper()
@@ -70,10 +74,9 @@ class ExpenseService:
         payload['category'] = category
 
         auto_approve = data.get('auto_approve') or data.get('autoApprove')
-        if is_admin_or_hr and (auto_approve is True or str(auto_approve).lower() == 'true'):
+        is_auto_approved = bool(is_admin_or_hr and (auto_approve is True or str(auto_approve).lower() == 'true'))
+        if is_auto_approved:
             payload['status'] = 'APPROVED'
-            payload['verified_by'] = getattr(user, 'email', None)
-            payload['verified_at'] = timezone.now()
         else:
             payload['status'] = data.get('status') or 'PENDING'
         payload['km_travelled'] = float(payload.get('km_travelled') or payload.get('kmTravelled') or 0.0)
@@ -82,10 +85,14 @@ class ExpenseService:
 
         serializer = ExpenseSerializer(data=payload)
         serializer.is_valid(raise_exception=True)
-        expense = serializer.save()
+        if is_auto_approved:
+            expense = serializer.save(verified_by=user, verified_at=timezone.now())
+        else:
+            expense = serializer.save()
 
         # Audit log the submission (clean ASCII message)
         try:
+            from api.views_logs import log_activity_internal
             log_activity_internal(
                 user=user,
                 log_type='ACTION',
