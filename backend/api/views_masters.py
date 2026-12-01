@@ -402,6 +402,38 @@ class ProductViewSet(viewsets.ModelViewSet):
                     warehouseid_id=old_wh_id,
                     transactiontype='OPENING_STOCK',
                 ).update(warehouseid=new_wh)
+
+        if 'openingStock' in data or 'openingstock' in data:
+            from api.models import Stocktransaction
+            import uuid
+            new_opening = int(data.get('openingStock', data.get('openingstock', 0)) or 0)
+            target_wh_id = new_wh_id or old_wh_id or _resolve_target_warehouse_id({}, request)
+            open_qs = Stocktransaction.objects.filter(
+                productid=serializer.instance,
+                transactiontype='OPENING_STOCK',
+                is_deleted=False,
+            )
+            if target_wh_id:
+                open_qs = open_qs.filter(warehouseid_id=target_wh_id)
+            if new_opening <= 0:
+                open_qs.update(is_deleted=True, delete_reason='Opening stock removed on product edit')
+            else:
+                txn = open_qs.first()
+                if txn:
+                    txn.quantity = new_opening
+                    txn.save(update_fields=['quantity'])
+                elif target_wh_id:
+                    wh = resolve_warehouse(target_wh_id)
+                    if wh:
+                        Stocktransaction.objects.create(
+                            id='c' + uuid.uuid4().hex[:23],
+                            productid=serializer.instance,
+                            warehouseid=wh,
+                            transactiontype='OPENING_STOCK',
+                            quantity=new_opening,
+                            reason='Initial Opening Stock',
+                            createdat=now,
+                        )
         return send_success(serializer.data, 'Product updated successfully')
 
     def destroy(self, request, *args, **kwargs):
