@@ -238,7 +238,7 @@ class RtgsPaymentRequestViewSet(viewsets.ModelViewSet):
             names_preview = ", ".join(o.beneficiary_name for o in created_objs[:2])
             if len(created_objs) > 2:
                 names_preview += f" +{len(created_objs) - 2} more"
-            maker_name = request.user.first_name or request.user.email.split('@')[0]
+            maker_name = getattr(request.user, 'name', None) or getattr(request.user, 'first_name', None) or (request.user.email.split('@')[0] if getattr(request.user, 'email', None) else 'Staff')
             _create_broadcast(
                 company_id=company_id,
                 message=f"🏦 Bulk RTGS Awaiting Approval: {len(created_objs)} transfers totaling ₹{total_amt:,.2f} submitted by {maker_name}.",
@@ -249,7 +249,7 @@ class RtgsPaymentRequestViewSet(viewsets.ModelViewSet):
             return send_success(serializer.data, f'Successfully queued {len(created_objs)} RTGS requests for SuperAdmin approval', 201)
         else:
             first_obj = created_objs[0]
-            maker_name = request.user.first_name or request.user.email.split('@')[0]
+            maker_name = getattr(request.user, 'name', None) or getattr(request.user, 'first_name', None) or (request.user.email.split('@')[0] if getattr(request.user, 'email', None) else 'Staff')
             _create_broadcast(
                 company_id=company_id,
                 message=f"🏦 RTGS Awaiting Approval: ₹{float(first_obj.amount):,.2f} for {first_obj.beneficiary_name} ({first_obj.payee_category}) submitted by {maker_name}.",

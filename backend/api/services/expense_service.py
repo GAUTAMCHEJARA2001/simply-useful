@@ -141,6 +141,7 @@ class ExpenseService:
 
         # Audit log
         try:
+            from api.views_logs import log_activity_internal
             log_activity_internal(
                 user=reviewer,
                 log_type='ACTION',

@@ -6,7 +6,7 @@ import os
 import logging
 import cloudinary.uploader
 from django.utils import timezone
-from django.db import transaction
+from django.db import models, transaction
 from django.conf import settings
 from django.core.files.storage import default_storage, FileSystemStorage
 from django.core.files.base import ContentFile
@@ -21,7 +21,8 @@ from api.models import (
     Labour, LeaveType, EmployeeLeaveBalance, LeaveRecord,
     SalaryAdvance, DailyAttendance, SalarySlip, Company,
     HRDepartment, HRDesignation, EmployeeLedger, Expense,
-    Order, Visit, Stocktransaction, DailyTravelLog, SalesTarget
+    Order, Visit, Stocktransaction, DailyTravelLog, SalesTarget,
+    RtgsPaymentRequest
 )
 from core.models import User
 from api.views import send_success, send_error, _get_company_id, load_settings

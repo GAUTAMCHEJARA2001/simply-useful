@@ -174,6 +174,20 @@ export default function BankRtgsHubPage() {
     }
   };
 
+  // Single Delete handler
+  const handleDeleteSingle = async (req: RtgsRequestItem) => {
+    if (!confirm(`Delete RTGS request #${req.approval_code} (${req.beneficiary_name} — ₹${Number(req.amount || 0).toLocaleString('en-IN')})?`)) {
+      return;
+    }
+    try {
+      await rtgsService.deleteRequest(req.id);
+      toast.success(`Deleted RTGS request #${req.approval_code}`);
+      fetchRequests();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete RTGS request');
+    }
+  };
+
   // Bulk Approve handler
   const handleBulkApprove = async () => {
     const ids = Array.from(selectedRequestIds);
@@ -1287,6 +1301,18 @@ export default function BankRtgsHubPage() {
                                 <span className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border" title={`UTR: ${req.utr_number}`}>
                                   UTR: {req.utr_number}
                                 </span>
+                              )}
+
+                              {!isPaid && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleDeleteSingle(req)}
+                                  className="h-7 px-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                                  title="Delete RTGS request"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </Button>
                               )}
                             </div>
                           </td>
