@@ -1465,4 +1465,102 @@ class RtgsPaymentRequest(models.Model):
         super().save(*args, **kwargs)
 
 
+class DailyPlanTask(models.Model):
+    """Per-user daily to-do / next-day plan item with actual execution & miss tracking."""
+    id = models.TextField(primary_key=True)
+    user = models.ForeignKey('core.User', models.DO_NOTHING, db_column='userId', related_name='daily_plan_tasks', db_constraint=False)
+    assigned_by = models.ForeignKey('core.User', models.DO_NOTHING, db_column='assignedById', blank=True, null=True, related_name='assigned_plan_tasks', db_constraint=False)
+    companyid = models.ForeignKey('core.Company', models.DO_NOTHING, db_column='companyId', blank=True, null=True, db_constraint=False)
+    plan_date = models.DateField(db_index=True)
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True, null=True)
+    category = models.CharField(max_length=50, default='GENERAL')
+    priority = models.CharField(max_length=20, default='MEDIUM')  # HIGH, MEDIUM, LOW
+    planned_hours = models.FloatField(default=1.0)
+    status = models.CharField(max_length=30, default='PLANNED')  # PLANNED, IN_PROGRESS, COMPLETED, PARTIAL, NOT_DONE, CARRIED_FORWARD
+    actual_outcome = models.TextField(blank=True, null=True)
+    miss_tag = models.CharField(max_length=50, blank=True, null=True)
+    miss_reason = models.CharField(max_length=255, blank=True, null=True)
+    actual_hours = models.FloatField(default=0.0)
+    carried_from_id = models.TextField(blank=True, null=True)
+    completed_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'DailyPlanTask'
+        indexes = [
+            models.Index(fields=['user', 'plan_date'], name='idx_dpt_user_date'),
+            models.Index(fields=['companyid', 'plan_date'], name='idx_dpt_comp_date'),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = str(uuid.uuid4())
+        super().save(*args, **kwargs)
+
+
+class DailyRecurringTask(models.Model):
+    """Recurring daily checklist template that can auto-populate into each day's plan."""
+    id = models.TextField(primary_key=True)
+    user = models.ForeignKey('core.User', models.DO_NOTHING, db_column='userId', related_name='recurring_plan_tasks', db_constraint=False)
+    companyid = models.ForeignKey('core.Company', models.DO_NOTHING, db_column='companyId', blank=True, null=True, db_constraint=False)
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True, null=True)
+    category = models.CharField(max_length=50, default='GENERAL')
+    priority = models.CharField(max_length=20, default='MEDIUM')
+    planned_hours = models.FloatField(default=1.0)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'DailyRecurringTask'
+        indexes = [
+            models.Index(fields=['user', 'active'], name='idx_drt_user_act'),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = str(uuid.uuid4())
+        super().save(*args, **kwargs)
+
+
+class DailyWorkReport(models.Model):
+    """End-of-day work report prepared by a user summarizing what they actually did."""
+    id = models.TextField(primary_key=True)
+    user = models.ForeignKey('core.User', models.DO_NOTHING, db_column='userId', related_name='daily_work_reports', db_constraint=False)
+    companyid = models.ForeignKey('core.Company', models.DO_NOTHING, db_column='companyId', blank=True, null=True, db_constraint=False)
+    report_date = models.DateField(db_index=True)
+    summary = models.TextField(blank=True, null=True)
+    unplanned_work = models.TextField(blank=True, null=True)
+    blockers = models.TextField(blank=True, null=True)
+    tomorrow_focus = models.TextField(blank=True, null=True)
+    status = models.CharField(max_length=20, default='DRAFT')  # DRAFT, SUBMITTED
+    submitted_at = models.DateTimeField(blank=True, null=True)
+    planned_count = models.IntegerField(default=0)
+    completed_count = models.IntegerField(default=0)
+    partial_count = models.IntegerField(default=0)
+    not_done_count = models.IntegerField(default=0)
+    completion_rate = models.FloatField(default=0.0)
+    erp_snapshot = models.JSONField(default=dict, blank=True)
+    reviewed_by = models.ForeignKey('core.User', models.DO_NOTHING, db_column='reviewedById', blank=True, null=True, related_name='reviewed_work_reports', db_constraint=False)
+    reviewed_at = models.DateTimeField(blank=True, null=True)
+    manager_rating = models.IntegerField(blank=True, null=True)
+    manager_comment = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'DailyWorkReport'
+        unique_together = (('user', 'report_date'),)
+        indexes = [
+            models.Index(fields=['companyid', 'report_date'], name='idx_dwr_comp_date'),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.id:
+            self.id = str(uuid.uuid4())
+        super().save(*args, **kwargs)
+
+
 

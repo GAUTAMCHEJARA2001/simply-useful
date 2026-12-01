@@ -1042,6 +1042,144 @@ class CouponConversionTests(TenantAwareTestCase):
         self.assertEqual(txs2[empty_bag.id], -2.0)
 
 
+class DailyPlannerTests(TenantAwareTestCase):
+    def setUp(self):
+        super().setUp()
+        self.staff_user = User.objects.create(
+            id="usr_planner_staff", email="staff.plan@example.com", name="Planner Staff",
+            role="SALES", active=True, companyid=self.company
+        )
+        self.admin_user = User.objects.create(
+            id="usr_planner_admin", email="admin.plan@example.com", name="Planner Admin",
+            role="SUPERADMIN", active=True, companyid=self.company
+        )
+
+    def test_daily_plan_execution_carry_forward_report_and_analytics(self):
+        from rest_framework.test import APIClient
+        client = APIClient()
+        client.force_authenticate(user=self.staff_user)
+
+        # 1. Plan 2 tasks for today and 1 for tomorrow
+        t1_res = client.post('/api/v1/planner/tasks', {
+            'plan_date': '2026-12-01',
+            'title': 'Call 10 dealers for payment',
+            'category': 'SALES',
+            'priority': 'HIGH',
+            'planned_hours': 2.0,
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(t1_res.status_code, 201)
+        t1_id = t1_res.json()['data']['id']
+
+        t2_res = client.post('/api/v1/planner/tasks', {
+            'plan_date': '2026-12-01',
+            'title': 'Reconcile GST invoices',
+            'category': 'ACCOUNTS',
+            'priority': 'MEDIUM',
+            'planned_hours': 1.5,
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(t2_res.status_code, 201)
+        t2_id = t2_res.json()['data']['id']
+
+        t3_res = client.post('/api/v1/planner/tasks', {
+            'plan_date': '2026-12-02',
+            'title': 'Visit Navsari hardware cluster',
+            'category': 'SALES',
+            'priority': 'HIGH',
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(t3_res.status_code, 201)
+
+        # 2. Mandatory miss reason check + COMPLETED / NOT_DONE / carry-forward
+        upd_fail = client.patch(f'/api/v1/planner/tasks/{t2_id}', {
+            'status': 'NOT_DONE',
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(upd_fail.status_code, 400)
+
+        upd1 = client.patch(f'/api/v1/planner/tasks/{t1_id}', {
+            'status': 'COMPLETED',
+            'actual_outcome': 'Called 10 dealers, 6 confirmed RTGS',
+            'actual_hours': 2.0,
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(upd1.status_code, 200)
+        self.assertEqual(upd1.json()['data']['status'], 'COMPLETED')
+
+        upd2 = client.patch(f'/api/v1/planner/tasks/{t2_id}', {
+            'status': 'NOT_DONE',
+            'miss_tag': 'OTHER',
+            'miss_reason': 'Portal server down',
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(upd2.status_code, 200)
+
+        cf_res = client.post(f'/api/v1/planner/tasks/{t2_id}/carry-forward', {
+            'target_date': '2026-12-02',
+            'miss_reason': 'Portal server down',
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(cf_res.status_code, 200)
+        self.assertEqual(cf_res.json()['data']['original_task']['status'], 'CARRIED_FORWARD')
+        self.assertEqual(cf_res.json()['data']['carried_task']['plan_date'], '2026-12-02')
+
+        # 2b. Recurring daily checklist create + apply
+        rec_res = client.post('/api/v1/planner/recurring', {
+            'title': 'Check overdue dealer payments',
+            'category': 'SALES',
+            'priority': 'HIGH',
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(rec_res.status_code, 201)
+        apply_res = client.post('/api/v1/planner/recurring/apply', {
+            'plan_date': '2026-12-02',
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(apply_res.status_code, 200)
+        self.assertEqual(apply_res.json()['data']['added_count'], 1)
+
+        # 3. Submit daily report and verify completion_rate (1 completed out of 2 = 50%)
+        rep_res = client.post('/api/v1/planner/report', {
+            'report_date': '2026-12-01',
+            'summary': 'Followed up on dealer collections and prepared tomorrow beat',
+            'unplanned_work': 'Helped dispatch team verify 2 invoices',
+            'blockers': 'GST portal timeout',
+            'tomorrow_focus': 'Complete GST reconciliation and Navsari visit',
+            'status': 'SUBMITTED',
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(rep_res.status_code, 200)
+        rep_id = rep_res.json()['data']['id']
+        self.assertEqual(rep_res.json()['data']['completion_rate'], 50.0)
+        self.assertEqual(rep_res.json()['data']['status'], 'SUBMITTED')
+
+        # 4. Verify day endpoint returns today + tomorrow tasks + erp_snapshot + recurring_tasks
+        day_res = client.get('/api/v1/planner/day?date=2026-12-01', HTTP_HOST='127.0.0.1')
+        self.assertEqual(day_res.status_code, 200)
+        self.assertEqual(len(day_res.json()['data']['tasks']), 2)
+        self.assertEqual(len(day_res.json()['data']['tomorrow_tasks']), 3)
+        self.assertIn('erp_snapshot', day_res.json()['data'])
+        self.assertEqual(len(day_res.json()['data']['recurring_tasks']), 1)
+
+        # 5. Manager assigns task, reviews report (4 stars), and checks Owner Evaluation Scorecard
+        client.force_authenticate(user=self.admin_user)
+        assign_res = client.post('/api/v1/planner/tasks', {
+            'plan_date': '2026-12-02',
+            'title': 'Priority audit follow-up',
+            'assignee_id': self.staff_user.id,
+            'priority': 'HIGH',
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(assign_res.status_code, 201)
+        self.assertEqual(assign_res.json()['data']['assigned_by_id'], self.admin_user.id)
+
+        rev_res = client.post(f'/api/v1/planner/reports/{rep_id}/review', {
+            'manager_rating': 4,
+            'manager_comment': 'Good collection follow-up',
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(rev_res.status_code, 200)
+        self.assertEqual(rev_res.json()['data']['manager_rating'], 4)
+
+        ana_res = client.get('/api/v1/planner/analytics?start_date=2026-12-01&end_date=2026-12-02', HTTP_HOST='127.0.0.1')
+        self.assertEqual(ana_res.status_code, 200)
+        ana_data = ana_res.json()['data']
+        self.assertTrue(ana_data['is_manager'])
+        self.assertEqual(len(ana_data['user_breakdown']), 1)
+        self.assertGreater(ana_data['user_breakdown'][0]['owner_score'], 0)
+        self.assertEqual(ana_data['user_breakdown'][0]['avg_rating'], 4.0)
+
+
+
 
 
 

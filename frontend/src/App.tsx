@@ -63,6 +63,7 @@ const WarehouseManagement = safeLazy(() => import("./pages/WarehouseManagement")
 const VisitTracking = safeLazy(() => import("./pages/VisitTracking"), "VisitTracking");
 const ExpenseEntry = safeLazy(() => import("./pages/ExpenseEntry"), "ExpenseEntry");
 const Reports = safeLazy(() => import("./pages/Reports"), "Reports");
+const DailyPlannerPage = safeLazy(() => import("./pages/DailyPlannerPage"), "DailyPlannerPage");
 const SettingsPage = safeLazy(() => import("./pages/SettingsPage"), "SettingsPage");
 const NotFound = safeLazy(() => import("./pages/NotFound"), "NotFound");
 const BOMManagement = safeLazy(() => import("./pages/BOMManagement"), "BOMManagement");
@@ -253,6 +254,7 @@ const App = () => {
                       <Route path="/home" element={<RootRoute />} />
                       <Route path="/dashboard" element={<HomeRedirect />} />
                       <Route path="/portal" element={<HomeRedirect />} />
+                      <Route path="/planner" element={<ProtectedRoute><DailyPlannerPage /></ProtectedRoute>} />
 
                       {/* Sales */}
                       <Route path="/sales" element={<ProtectedRoute><SalesDashboard /></ProtectedRoute>} />

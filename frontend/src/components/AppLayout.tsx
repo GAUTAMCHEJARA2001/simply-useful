@@ -50,6 +50,7 @@ const navItems: NavItem[] = [
   { label: 'Party Onboarding', path: '/sales/onboarding', icon: UserCheck, feature: 'view_sales_dashboard', domain: 'SALES', description: 'KYC and onboarding for new parties' },
 
   // 2. Field & Operations
+  { label: 'My Daily Planner', path: '/planner', icon: CalendarCheck, feature: 'view_sales_dashboard', domain: 'FIELD', description: 'Plan today & next-day tasks, log outcomes & submit daily work reports' },
   { label: 'Customer Visits', path: '/sales/visits', icon: MapPin, feature: 'track_visits', domain: 'FIELD', description: 'Daily field visits with GPS check-in' },
   { label: 'Daily Travel (KM)', path: '/sales/travel', icon: Gauge, feature: 'track_visits', domain: 'FIELD', description: 'Odometer travel logs and route tracking' },
   { label: 'SO Scorecards', path: '/sales/travel?tab=SCORECARD', icon: Trophy, feature: 'track_visits', domain: 'FIELD', description: 'Sales officer performance rankings' },
@@ -737,6 +738,7 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const filteredNav = useMemo(() => {
     if (!user) return [];
     return navItems.filter(item => {
+    if (item.path === '/planner') return true;
     if (item.path === '/finance/ledger' || item.path === '/finance/cn-requests') {
       return ['SUPERADMIN', 'ADMIN', 'SALES', 'ACCOUNTANT', 'MANAGER'].includes(user.role) || can(item.feature);
     }

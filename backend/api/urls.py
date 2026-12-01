@@ -114,6 +114,12 @@ from api.views_hr import (
     hr_workforce_intelligence
 )
 from api.views_director import director_boardroom_command_center
+from api.views_daily_planner import (
+    planner_day, planner_tasks, planner_task_detail,
+    planner_task_carry_forward, planner_report, planner_report_review,
+    planner_recurring, planner_recurring_detail, planner_recurring_apply,
+    planner_analytics,
+)
 from api.leave_views import hr_leave_policies, hr_leave_policies_detail, hr_leave_allocate, hr_leave_auto_fetch, hr_leave_records_detail
 
 urlpatterns = [
@@ -275,6 +281,18 @@ urlpatterns = [
     # Director / Owner Executive Boardroom Command Center
     path('director/dashboard', director_boardroom_command_center, name='director-boardroom-command-center'),
     re_path(r'^director/dashboard/?$', director_boardroom_command_center, name='director-boardroom-command-center-slash'),
+
+    # Daily Planner, Next-Day To-Do & Work Reports (All Users)
+    path('planner/day', planner_day, name='planner-day'),
+    path('planner/tasks', planner_tasks, name='planner-tasks'),
+    path('planner/tasks/<str:task_id>', planner_task_detail, name='planner-task-detail'),
+    path('planner/tasks/<str:task_id>/carry-forward', planner_task_carry_forward, name='planner-task-carry-forward'),
+    path('planner/recurring', planner_recurring, name='planner-recurring'),
+    path('planner/recurring/apply', planner_recurring_apply, name='planner-recurring-apply'),
+    path('planner/recurring/<str:template_id>', planner_recurring_detail, name='planner-recurring-detail'),
+    path('planner/report', planner_report, name='planner-report'),
+    path('planner/reports/<str:report_id>/review', planner_report_review, name='planner-report-review'),
+    path('planner/analytics', planner_analytics, name='planner-analytics'),
 
     # CRM Unified Hub & Sync Shortcuts
     path('crm/unified-hub', LeadViewSet.as_view({'get': 'unified_hub'}), name='crm-unified-hub'),
