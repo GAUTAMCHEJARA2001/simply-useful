@@ -417,7 +417,6 @@ def travel_add_unplanned_stop(request):
     return send_success(_serialize_tour_stop(stop), 'Stop logged successfully')
 
 
-@api_view(['POST'])
 def _upload_travel_photo(photo_data, folder: str = 'travel-photos'):
     """Upload base64 travel/visit photo to Cloudinary when configured; fallback safely to raw data."""
     if not photo_data or not isinstance(photo_data, str):
@@ -432,6 +431,7 @@ def _upload_travel_photo(photo_data, folder: str = 'travel-photos'):
         return photo_data
 
 
+@api_view(['POST'])
 def travel_punch_stop_visit(request):
     """
     Punch / Record execution outcome for a stop on the beat route.
