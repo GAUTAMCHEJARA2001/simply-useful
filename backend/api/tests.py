@@ -1179,6 +1179,54 @@ class DailyPlannerTests(TenantAwareTestCase):
         self.assertEqual(ana_data['user_breakdown'][0]['avg_rating'], 4.0)
 
 
+class ProductOpeningStockSyncTests(TenantAwareTestCase):
+    def test_editing_opening_stock_to_zero_clears_stock_transaction_and_ledger(self):
+        from rest_framework.test import APIClient
+        from core.models import Warehouse
+        from api.models import Stocktransaction
+
+        wh = Warehouse.objects.create(name="Main WH", active=True, companyid=self.company)
+        admin = User.objects.create(
+            id="usr_os_admin", email="os.admin@example.com", name="OS Admin",
+            role="SUPERADMIN", active=True, companyid=self.company
+        )
+        cat = Category.objects.create(name="OS Cat", active=True, companyid=self.company)
+
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        create_res = client.post('/api/v1/products', {
+            'name': 'FINITRA 30KG TEST',
+            'categoryId': cat.id,
+            'defaultWarehouseId': wh.id,
+            'openingStock': 40,
+            'rate': 100,
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(create_res.status_code, 201)
+        prod_id = create_res.json()['data']['id']
+        self.assertEqual(
+            Stocktransaction.objects.filter(productid_id=prod_id, transactiontype='OPENING_STOCK', is_deleted=False).count(),
+            1,
+        )
+
+        # Edit openingStock back to 0
+        upd_res = client.patch(f'/api/v1/products/{prod_id}', {
+            'openingStock': 0,
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(upd_res.status_code, 200)
+        self.assertEqual(
+            Stocktransaction.objects.filter(productid_id=prod_id, transactiontype='OPENING_STOCK', is_deleted=False).count(),
+            0,
+        )
+
+        # Verify Stock Ledger shows 0 opening balance even with future startDate
+        ledger_res = client.get(f'/api/v1/reports/stock-ledger/{prod_id}?startDate=2027-01-01', HTTP_HOST='127.0.0.1')
+        self.assertEqual(ledger_res.status_code, 200)
+        self.assertEqual(ledger_res.json()['data']['openingBalance'], 0.0)
+        self.assertEqual(ledger_res.json()['data']['items'][0]['balance'], 0.0)
+
+
+
 
 
 

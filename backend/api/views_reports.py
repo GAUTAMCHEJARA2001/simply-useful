@@ -488,6 +488,8 @@ def report_stock_ledger(request, pk):
             pass
 
     for ev in events:
+        if ev['type'] == 'OPENING_STOCK':
+            continue
         ev_date = ev['datetime'].date() if (ev['datetime'] and hasattr(ev['datetime'], 'date')) else None
         if s_dt and ev_date and ev_date < s_dt:
             opening_balance += (ev['inQty'] - ev['outQty'])
