@@ -105,14 +105,24 @@ export const ProductsTab: React.FC = () => {
               brandId: form.brandId
             });
             if (res.data?.success && res.data?.data?.sku) {
-              setForm(f => ({ ...f, sku: res.data.data.sku, productCode: res.data.data.sku, defaultWarehouseId: activeWarehouseId }));
+              setForm(f => ({
+                ...f,
+                sku: res.data.data.sku,
+                productCode: res.data.data.sku,
+                defaultWarehouseId: f.defaultWarehouseId || ((activeWarehouseId && activeWarehouseId !== 'GLOBAL') ? Number(activeWarehouseId) : undefined)
+              }));
             }
           } catch (e) {
              console.error("Failed to suggest SKU", e);
           }
         } else {
            // If they clear the name, reset the sku so it doesn't stay stale
-           setForm(f => ({ ...f, sku: '', productCode: '', defaultWarehouseId: activeWarehouseId }));
+           setForm(f => ({
+             ...f,
+             sku: '',
+             productCode: '',
+             defaultWarehouseId: f.defaultWarehouseId || ((activeWarehouseId && activeWarehouseId !== 'GLOBAL') ? Number(activeWarehouseId) : undefined)
+           }));
         }
       }, 500);
       return () => clearTimeout(timer);
@@ -140,8 +150,14 @@ export const ProductsTab: React.FC = () => {
   }, [modal, form.unit, form.brand, form.unitId, form.brandId]);
 
   const handleSave = async () => {
-    if (!form.id && (!activeWarehouseId || activeWarehouseId === 'GLOBAL')) {
-      toast({ title: 'Warehouse required', description: 'Please select a specific warehouse (not Global) to create a product.', variant: 'destructive' });
+    const cleanWh = (form as any).defaultWarehouseId;
+    const targetWarehouseId =
+      cleanWh && String(cleanWh) !== 'GLOBAL'
+        ? Number(cleanWh)
+        : (activeWarehouseId && activeWarehouseId !== 'GLOBAL' ? Number(activeWarehouseId) : undefined);
+
+    if (!form.id && !targetWarehouseId) {
+      toast({ title: 'Warehouse required', description: 'Please select a warehouse for this product.', variant: 'destructive' });
       return;
     }
     if (!form.categoryId) {
@@ -153,6 +169,7 @@ export const ProductsTab: React.FC = () => {
     const { brand, unit, categoryRef, ...cleanForm } = form as any;
     const payload: Partial<Product> = {
       ...cleanForm,
+      defaultWarehouseId: targetWarehouseId,
       bagSize: cleanForm.bagSize || cleanForm.bag_size || '50 KG',
       rate: Number(cleanForm.rate) || 0,
       gst: cleanForm.gst !== undefined && cleanForm.gst !== null ? Number(cleanForm.gst) : 18,
@@ -183,7 +200,14 @@ export const ProductsTab: React.FC = () => {
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold">Products</h1>
         {canManage && (
-          <Button size="sm" onClick={() => { setForm({ bagSize: '50 KG' }); setModal(true); }}>
+          <Button
+            size="sm"
+            onClick={() => {
+              const defaultWh = activeWarehouseId && activeWarehouseId !== 'GLOBAL' ? Number(activeWarehouseId) : undefined;
+              setForm({ bagSize: '50 KG', defaultWarehouseId: defaultWh });
+              setModal(true);
+            }}
+          >
             <Plus className="w-4 h-4 mr-1.5" /> Add Product
           </Button>
         )}
@@ -269,8 +293,13 @@ export const ProductsTab: React.FC = () => {
             return rowCells;
           })}
           onEdit={canManage ? (i: number) => { 
-            const item = filtered[i];
-            setForm({ ...item, bagSize: item.bagSize || item.bag_size || '' }); 
+            const item = filtered[i] as any;
+            const whVal = item.defaultWarehouseId ?? item.warehouseId ?? item.warehouseid;
+            setForm({
+              ...item,
+              bagSize: item.bagSize || item.bag_size || '',
+              defaultWarehouseId: whVal ? Number(whVal) : undefined,
+            }); 
             setModal(true); 
           } : undefined}
           onDelete={canManage ? (i: number) => { setDeleteTarget(filtered[i].id!); setDeleteDialogOpen(true); } : undefined} 
@@ -324,6 +353,20 @@ export const ProductsTab: React.FC = () => {
                 </p>
               </div>
             )}
+
+            <div>
+              <label className="text-sm font-medium block mb-1">Warehouse *</label>
+              <select
+                value={form.defaultWarehouseId || ''}
+                onChange={e => setForm({ ...form, defaultWarehouseId: e.target.value ? parseInt(e.target.value, 10) : undefined })}
+                className="w-full border border-border rounded-lg px-3 py-2 bg-background text-sm"
+              >
+                <option value="">-- Select Warehouse --</option>
+                {(warehouses || []).map((w: any) => (
+                  <option key={w.id} value={w.id}>{w.name}</option>
+                ))}
+              </select>
+            </div>
 
             <div>
               <label className="text-sm font-medium block mb-1">Brand</label>

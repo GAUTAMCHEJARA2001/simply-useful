@@ -14,6 +14,24 @@ from api.serializers import (
 from api.views import send_success, send_error, _get_company_id, _get_request_warehouse_ids, get_allowed_product_ids_for_user, resolve_warehouse
 from api.request_context import tenant_scope
 
+def _resolve_target_warehouse_id(data, request):
+    """Resolve warehouse ID from request body first, falling back to X-Warehouse-Id header."""
+    raw = (
+        data.get('defaultWarehouseId')
+        or data.get('warehouseId')
+        or data.get('warehouseid')
+        or request.headers.get('X-Warehouse-Id')
+        or request.headers.get('X-Warehouse-ID')
+        or request.headers.get('x-warehouse-id')
+    )
+    if raw in (None, '', 'GLOBAL', 'none', 'undefined'):
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
 class ProductViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     queryset = Product.objects.all()
@@ -307,24 +325,32 @@ class ProductViewSet(viewsets.ModelViewSet):
         if not existing_product and target_name and company_id:
             existing_product = Product.objects.filter(companyid_id=company_id, name__iexact=target_name).first()
 
+        wh_id = _resolve_target_warehouse_id(data, request)
+        if wh_id and 'defaultWarehouseId' not in data:
+            data['defaultWarehouseId'] = wh_id
+
         if existing_product:
             product_obj = existing_product
+            fields_to_update = []
             if data.get('bagSize'):
                 product_obj.bagsize = data.get('bagSize')
-                product_obj.save(update_fields=['bagsize'])
+                fields_to_update.append('bagsize')
+            if wh_id and not product_obj.warehouseid_id:
+                product_obj.warehouseid_id = wh_id
+                fields_to_update.append('warehouseid')
+            if fields_to_update:
+                product_obj.save(update_fields=fields_to_update)
             opening_val = int(data.get('openingStock', 0) or data.get('openingstock', 0) or 0)
-            if opening_val > 0:
-                wh_id = request.headers.get('x-warehouse-id')
-                if wh_id:
-                    from api.models import Warehouse, Stocktransaction
-                    wh = resolve_warehouse(wh_id)
-                    if wh:
-                        txn = Stocktransaction.objects.filter(productid=product_obj, warehouseid=wh, transactiontype='OPENING_STOCK').first()
-                        if txn:
-                            txn.quantity = opening_val
-                            txn.save()
-                        else:
-                            Stocktransaction.objects.create(id='c' + uuid.uuid4().hex[:23], productid=product_obj, warehouseid=wh, transactiontype='OPENING_STOCK', quantity=opening_val, reason='Initial Opening Stock', createdat=now)
+            if opening_val > 0 and wh_id:
+                from api.models import Warehouse, Stocktransaction
+                wh = resolve_warehouse(wh_id)
+                if wh:
+                    txn = Stocktransaction.objects.filter(productid=product_obj, warehouseid=wh, transactiontype='OPENING_STOCK').first()
+                    if txn:
+                        txn.quantity = opening_val
+                        txn.save()
+                    else:
+                        Stocktransaction.objects.create(id='c' + uuid.uuid4().hex[:23], productid=product_obj, warehouseid=wh, transactiontype='OPENING_STOCK', quantity=opening_val, reason='Initial Opening Stock', createdat=now)
             return send_success(ProductSerializer(product_obj).data, 'Product linked to warehouse successfully', 200)
 
         if 'id' not in data or not data['id']:
@@ -333,13 +359,11 @@ class ProductViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save(createdat=now, updatedat=now)
         product_obj = serializer.instance
-        if getattr(product_obj, 'openingstock', 0) > 0:
-            wh_id = request.headers.get('x-warehouse-id')
-            if wh_id:
-                from api.models import Warehouse, Stocktransaction
-                wh = resolve_warehouse(wh_id)
-                if wh:
-                    Stocktransaction.objects.create(id='c' + uuid.uuid4().hex[:23], productid=product_obj, warehouseid=wh, transactiontype='OPENING_STOCK', quantity=product_obj.openingstock, reason='Initial Opening Stock', createdat=now)
+        if getattr(product_obj, 'openingstock', 0) > 0 and wh_id:
+            from api.models import Warehouse, Stocktransaction
+            wh = resolve_warehouse(wh_id)
+            if wh:
+                Stocktransaction.objects.create(id='c' + uuid.uuid4().hex[:23], productid=product_obj, warehouseid=wh, transactiontype='OPENING_STOCK', quantity=product_obj.openingstock, reason='Initial Opening Stock', createdat=now)
         return send_success(serializer.data, 'Product created successfully', 201)
 
     def update(self, request, *args, **kwargs):
@@ -347,11 +371,15 @@ class ProductViewSet(viewsets.ModelViewSet):
         now = timezone.now()
         partial = kwargs.pop('partial', True)
         instance = self.get_object()
+        old_wh_id = instance.warehouseid_id
         data = request.data.copy()
         if 'bagsize' in data and 'bagSize' not in data:
             data['bagSize'] = data['bagsize']
         elif 'bag_size' in data and 'bagSize' not in data:
             data['bagSize'] = data['bag_size']
+        if any(k in data for k in ('defaultWarehouseId', 'warehouseId', 'warehouseid')):
+            explicit_wh = _resolve_target_warehouse_id(data, request)
+            data['defaultWarehouseId'] = explicit_wh
         unit_name = data.get('unit')
         if unit_name:
             try:
@@ -364,6 +392,16 @@ class ProductViewSet(viewsets.ModelViewSet):
         serializer = ProductSerializer(instance, data=data, partial=partial)
         serializer.is_valid(raise_exception=True)
         serializer.save(updatedat=now)
+        new_wh_id = serializer.instance.warehouseid_id
+        if new_wh_id and old_wh_id != new_wh_id:
+            from api.models import Stocktransaction
+            new_wh = resolve_warehouse(new_wh_id)
+            if new_wh:
+                Stocktransaction.objects.filter(
+                    productid=serializer.instance,
+                    warehouseid_id=old_wh_id,
+                    transactiontype='OPENING_STOCK',
+                ).update(warehouseid=new_wh)
         return send_success(serializer.data, 'Product updated successfully')
 
     def destroy(self, request, *args, **kwargs):
