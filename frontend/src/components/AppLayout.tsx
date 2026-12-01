@@ -1195,6 +1195,19 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
               </button>
             </div>
 
+            {/* Pinned Universal Daily Planner for All Roles */}
+            <NavLink
+              to="/planner"
+              onClick={() => setSidebarOpen(false)}
+              className={cn(
+                'sidebar-link text-xs py-2 mb-2 font-semibold border border-primary/20 bg-primary/5',
+                isItemActive('/planner') && 'sidebar-link-active'
+              )}
+            >
+              <CalendarCheck className="w-4 h-4 shrink-0 text-primary" />
+              <span className="truncate">My Daily Planner</span>
+            </NavLink>
+
             {domainGroups.map(group => {
               const hasActiveChild = group.items.some(i => isItemActive(i.path));
               const isCollapsed = Boolean(collapsedSections[group.id]);

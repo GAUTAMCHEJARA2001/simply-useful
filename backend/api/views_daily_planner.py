@@ -16,6 +16,7 @@ from api.models import (
     Order,
     Visit,
     DailyTravelLog,
+    DailyTourPlanStop,
     PaymentReceipt,
     Expense,
     Stocktransaction,
@@ -81,6 +82,8 @@ def _compute_erp_snapshot(user, target_date: datetime.date) -> dict:
         'expenses_amount': 0.0,
         'production_batches': 0,
         'rtgs_count': 0,
+        'route_stops_planned': 0,
+        'route_stops_visited': 0,
         'total_actions': 0,
     }
     try:
@@ -129,6 +132,12 @@ def _compute_erp_snapshot(user, target_date: datetime.date) -> dict:
         ).count()
     except Exception:
         pass
+    try:
+        stops_qs = DailyTourPlanStop.objects.filter(user=user, date=target_date)
+        snapshot['route_stops_planned'] = stops_qs.count()
+        snapshot['route_stops_visited'] = stops_qs.filter(visited=True).count()
+    except Exception:
+        pass
 
     snapshot['total_actions'] = (
         snapshot['orders_count']
@@ -137,6 +146,7 @@ def _compute_erp_snapshot(user, target_date: datetime.date) -> dict:
         + snapshot['expenses_count']
         + snapshot['production_batches']
         + snapshot['rtgs_count']
+        + snapshot['route_stops_visited']
     )
     return snapshot
 
@@ -233,6 +243,29 @@ def _compute_task_stats(tasks_list) -> dict:
     }
 
 
+def _serialize_route_stop(s: DailyTourPlanStop) -> dict:
+    u = getattr(s, 'user', None)
+    return {
+        'id': str(s.id),
+        'user_id': str(s.user_id),
+        'user_name': _display_name(u) if u else 'Sales Officer',
+        'date': s.date.isoformat() if s.date else '',
+        'stop_order': s.stop_order,
+        'is_unplanned': bool(s.is_unplanned),
+        'dealer_name': s.dealer_name,
+        'dealer_location': s.dealer_location or '',
+        'visit_purpose': s.visit_purpose or 'ORDER',
+        'target_order_bags': float(s.target_order_bags or 0.0),
+        'target_collection_value': float(s.target_collection_value or 0.0),
+        'visited': bool(s.visited),
+        'actual_order_bags': float(s.actual_order_bags or 0.0),
+        'actual_collection_value': float(s.actual_collection_value or 0.0),
+        'actual_status': s.actual_status or 'PENDING',
+        'shortfall_reason': s.shortfall_reason or '',
+        'actual_notes': s.actual_notes or '',
+    }
+
+
 @api_view(['GET'])
 def planner_day(request):
     """Fetch user's tasks for `date`, next-day plan, daily report, ERP snapshot, recurring templates & reminders."""
@@ -250,6 +283,12 @@ def planner_day(request):
     )
     tomorrow_tasks = list(
         DailyPlanTask.objects.filter(user=user, plan_date=tomorrow_date).select_related('assigned_by').order_by('created_at')
+    )
+    day_route_stops = list(
+        DailyTourPlanStop.objects.filter(user=user, date=target_date).order_by('stop_order', 'createdat')
+    )
+    tomorrow_route_stops = list(
+        DailyTourPlanStop.objects.filter(user=user, date=tomorrow_date).order_by('stop_order', 'createdat')
     )
     report_obj = DailyWorkReport.objects.filter(user=user, report_date=target_date).select_related('reviewed_by').first()
     erp_snapshot = _compute_erp_snapshot(user, target_date)
@@ -281,6 +320,8 @@ def planner_day(request):
         'tomorrow_date': tomorrow_date.isoformat(),
         'tasks': [_serialize_task(t) for t in day_tasks],
         'tomorrow_tasks': [_serialize_task(t) for t in tomorrow_tasks],
+        'route_stops': [_serialize_route_stop(s) for s in day_route_stops],
+        'tomorrow_route_stops': [_serialize_route_stop(s) for s in tomorrow_route_stops],
         'report': _serialize_report(report_obj, user) if report_obj else None,
         'stats': _compute_task_stats(day_tasks),
         'erp_snapshot': erp_snapshot,
@@ -760,6 +801,22 @@ def planner_analytics(request):
         for k, v in sorted(miss_map.items(), key=lambda item: item[1], reverse=True)[:10]
     ]
 
+    stops_qs = DailyTourPlanStop.objects.filter(date__range=(start_date, end_date)).select_related('user')
+    if not is_manager or scope == 'me':
+        stops_qs = stops_qs.filter(user=user)
+    else:
+        if company_id:
+            stops_qs = stops_qs.filter(companyid_id=company_id)
+        if filter_user_id:
+            stops_qs = stops_qs.filter(user_id=filter_user_id)
+    stops_list = list(stops_qs.order_by('-date', 'stop_order')[:60])
+    route_stops_summary = {
+        'total_planned': stops_qs.count(),
+        'visited': stops_qs.filter(visited=True).count(),
+        'completed': stops_qs.filter(actual_status='COMPLETED').count(),
+        'stops': [_serialize_route_stop(s) for s in stops_list],
+    }
+
     return send_success({
         'start_date': start_date.isoformat(),
         'end_date': end_date.isoformat(),
@@ -771,4 +828,5 @@ def planner_analytics(request):
         'miss_reasons': miss_reasons,
         'reports': [_serialize_report(r) for r in reports_list[:60]],
         'recent_tasks': [_serialize_task(t) for t in tasks_list[:100]],
+        'route_stops_summary': route_stops_summary,
     })

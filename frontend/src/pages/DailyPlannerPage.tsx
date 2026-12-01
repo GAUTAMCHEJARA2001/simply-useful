@@ -618,6 +618,7 @@ export default function DailyPlannerPage() {
                 <div className="flex flex-wrap gap-3 text-slate-600">
                   <span>Orders: <strong>{erp.orders_count}</strong> (₹{erp.orders_value.toLocaleString('en-IN')})</span>
                   <span>Visits: <strong>{erp.visits_count}</strong></span>
+                  <span>Route Stops: <strong>{erp.route_stops_visited ?? 0}/{erp.route_stops_planned ?? 0}</strong></span>
                   <span>Travel: <strong>{erp.travel_km} km</strong></span>
                   <span>Receipts: <strong>{erp.collections_count}</strong> (₹{erp.collections_amount.toLocaleString('en-IN')})</span>
                   <span>Expenses: <strong>{erp.expenses_count}</strong></span>
@@ -720,6 +721,38 @@ export default function DailyPlannerPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Sales Officer Route Plan Stops (auto-synced from Daily Travel & Beat Plan) */}
+          {(dayData?.route_stops?.length || 0) > 0 && (
+            <Card className="border-blue-200 bg-blue-50/30">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base text-blue-900">
+                  Sales Officer Daily Route Plan ({dayData?.route_stops?.length} Stops)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {dayData?.route_stops?.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 border rounded-md bg-white px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-semibold">#{s.stop_order} {s.dealer_name}</span>
+                      {s.dealer_location && <span className="text-muted-foreground"> • {s.dealer_location}</span>}
+                      <span className="ml-2 text-slate-600">({s.visit_purpose})</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>Target: {s.target_order_bags} bags / ₹{s.target_collection_value.toLocaleString('en-IN')}</span>
+                      <span>Actual: {s.actual_order_bags} bags / ₹{s.actual_collection_value.toLocaleString('en-IN')}</span>
+                      <Badge variant="outline" className={s.visited ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}>
+                        {s.actual_status}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Task List */}
           <Card>
@@ -1036,7 +1069,7 @@ export default function DailyPlannerPage() {
             <CardContent className="space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
                 <Input
-                  className="md:col-span-5"
+                  className="md:col-span-4"
                   placeholder="Add task for tomorrow..."
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
@@ -1073,12 +1106,28 @@ export default function DailyPlannerPage() {
                   value={newHours}
                   onChange={(e) => setNewHours(e.target.value)}
                 />
+                {isManager && (dayData?.team_users?.length || 0) > 0 ? (
+                  <select
+                    className="md:col-span-2 h-10 rounded-md border border-input bg-background px-2 text-xs"
+                    value={assigneeId}
+                    onChange={(e) => setAssigneeId(e.target.value)}
+                  >
+                    <option value="">Assign: Myself</option>
+                    {dayData?.team_users.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} ({u.role})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="hidden md:block md:col-span-1" />
+                )}
                 <Button
-                  className="md:col-span-2"
+                  className={isManager ? 'md:col-span-1' : 'md:col-span-2'}
                   disabled={creatingTask || !dayData?.tomorrow_date}
                   onClick={() => dayData?.tomorrow_date && handleAddTask(dayData.tomorrow_date)}
                 >
-                  <Plus className="w-4 h-4 mr-1" /> Plan Task
+                  <Plus className="w-4 h-4 mr-1" /> Plan
                 </Button>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -1144,6 +1193,28 @@ export default function DailyPlannerPage() {
               ))}
             </CardContent>
           </Card>
+
+          {/* Tomorrow's Sales Officer Route Stops */}
+          {(dayData?.tomorrow_route_stops?.length || 0) > 0 && (
+            <Card className="border-blue-200 bg-blue-50/30">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base text-blue-900">
+                  Tomorrow&apos;s Sales Officer Route Plan ({dayData?.tomorrow_route_stops?.length} Stops)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {dayData?.tomorrow_route_stops?.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between border rounded-md bg-white px-3 py-2 text-xs">
+                    <span>
+                      <strong>#{s.stop_order} {s.dealer_name}</strong>
+                      {s.dealer_location && ` • ${s.dealer_location}`} ({s.visit_purpose})
+                    </span>
+                    <span>Target: {s.target_order_bags} bags / ₹{s.target_collection_value.toLocaleString('en-IN')}</span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Saved Recurring Checklist Templates */}
           <Card>
@@ -1426,6 +1497,32 @@ export default function DailyPlannerPage() {
                   </CardContent>
                 </Card>
               </div>
+
+              {/* Sales Officer Route Plan Execution (auto-fetched from DailyTourPlanStop) */}
+              {(analytics.route_stops_summary?.total_planned || 0) > 0 && (
+                <Card>
+                  <CardHeader className="pb-2 flex flex-row items-center justify-between">
+                    <CardTitle className="text-base">
+                      Sales Officer Route Plan Stops ({analytics.route_stops_summary?.visited}/{analytics.route_stops_summary?.total_planned} Visited)
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {analytics.route_stops_summary?.stops.slice(0, 20).map((s) => (
+                      <div key={s.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 border rounded-md px-3 py-2 text-xs">
+                        <div>
+                          <span className="font-semibold">{s.date}</span> •{' '}
+                          <span className="font-medium">{s.user_name}</span> →{' '}
+                          <span>{s.dealer_name}</span> ({s.visit_purpose})
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span>Target {s.target_order_bags} / Actual {s.actual_order_bags} bags</span>
+                          <Badge variant="outline">{s.actual_status}</Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Submitted Daily Reports + ERP Proof + Manager Review */}
               <Card>

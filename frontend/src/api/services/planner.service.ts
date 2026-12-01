@@ -21,7 +21,29 @@ export interface ErpSnapshot {
   expenses_amount: number;
   production_batches: number;
   rtgs_count: number;
+  route_stops_planned?: number;
+  route_stops_visited?: number;
   total_actions: number;
+}
+
+export interface RoutePlanStopItem {
+  id: string;
+  user_id: string;
+  user_name: string;
+  date: string;
+  stop_order: number;
+  is_unplanned: boolean;
+  dealer_name: string;
+  dealer_location: string;
+  visit_purpose: string;
+  target_order_bags: number;
+  target_collection_value: number;
+  visited: boolean;
+  actual_order_bags: number;
+  actual_collection_value: number;
+  actual_status: string;
+  shortfall_reason: string;
+  actual_notes: string;
 }
 
 export interface DailyPlanTask {
@@ -101,6 +123,8 @@ export interface PlannerDayResponse {
   tomorrow_date: string;
   tasks: DailyPlanTask[];
   tomorrow_tasks: DailyPlanTask[];
+  route_stops?: RoutePlanStopItem[];
+  tomorrow_route_stops?: RoutePlanStopItem[];
   report: DailyWorkReport | null;
   stats: PlannerStats;
   erp_snapshot: ErpSnapshot;
@@ -147,6 +171,12 @@ export interface PlannerAnalyticsResponse {
   miss_reasons: Array<{ reason: string; count: number }>;
   reports: DailyWorkReport[];
   recent_tasks: DailyPlanTask[];
+  route_stops_summary?: {
+    total_planned: number;
+    visited: number;
+    completed: number;
+    stops: RoutePlanStopItem[];
+  };
 }
 
 export const plannerService = {
