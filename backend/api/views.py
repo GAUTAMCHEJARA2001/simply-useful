@@ -1369,8 +1369,13 @@ class VisitViewSet(viewsets.ModelViewSet):
         if request.user.email:
             data['soEmail'] = request.user.email
         import uuid
-        if 'id' not in data or not data['id']:
-            data['id'] = 'c' + uuid.uuid4().hex[:23]
+        req_id = data.get('id') or data.get('client_request_id')
+        if not req_id:
+            req_id = 'c' + uuid.uuid4().hex[:23]
+        data['id'] = req_id
+        existing_visit = Visit.objects.filter(id=req_id).first()
+        if existing_visit:
+            return send_success(VisitSerializer(existing_visit).data, 'Visit already recorded', 200)
         photo_data = data.get('photo')
         if photo_data and str(photo_data).startswith('data:image'):
             import cloudinary.uploader

@@ -959,9 +959,29 @@ class ExpenseSerializer(serializers.ModelSerializer):
 
     def get_soName(self, obj):
         try:
-            return obj.soemail.name if obj.soemail_id and obj.soemail else ''
+            if obj.soemail_id and obj.soemail and obj.soemail.name:
+                return obj.soemail.name
         except Exception:
+            pass
+        raw = (getattr(obj, 'soemail_id', None) or '').strip()
+        if not raw:
             return ''
+        cache = getattr(self, '_labour_name_cache', None)
+        if cache is None:
+            cache = {}
+            try:
+                from api.models import Labour
+                qs = Labour.objects.all()
+                if getattr(obj, 'companyid_id', None):
+                    qs = qs.filter(companyid_id=obj.companyid_id)
+                for emp in qs.only('id', 'employee_id', 'name'):
+                    if emp.employee_id:
+                        cache[str(emp.employee_id).strip().lower()] = emp.name
+                    cache[str(emp.id).strip().lower()] = emp.name
+            except Exception:
+                pass
+            self._labour_name_cache = cache
+        return cache.get(raw.lower(), '')
 
     def get_verifiedBy(self, obj):
         try:

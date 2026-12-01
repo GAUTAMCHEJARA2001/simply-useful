@@ -1,8 +1,9 @@
 import { travelService, DailyTravelLogItem, TourPlanStopItem } from '@/api/services/travel.service';
+import { api } from '@/api/client';
 
 export interface OfflineTravelAction {
   id: string;
-  type: 'START_TRIP' | 'PUNCH_VISIT' | 'ADD_STOP' | 'SAVE_PLAN' | 'END_TRIP';
+  type: 'START_TRIP' | 'PUNCH_VISIT' | 'ADD_STOP' | 'SAVE_PLAN' | 'END_TRIP' | 'LOG_VISIT';
   payload: any;
   label: string;
   timestamp: number;
@@ -22,14 +23,56 @@ export const isNetworkOfflineError = (err: any): boolean => {
   if (!err) return false;
   if (!err.response) return true; // No response from server (network drop, DNS failure, timeout)
   const code = String(err.code || '').toUpperCase();
-  if (code === 'ERR_NETWORK' || code === 'ECONNABORTED' || code === 'ETIMEDOUT') {
+  if (
+    code === 'ERR_NETWORK' ||
+    code === 'ECONNABORTED' ||
+    code === 'ETIMEDOUT' ||
+    code === 'ERR_INTERNET_DISCONNECTED' ||
+    code === 'ERR_CONNECTION_RESET'
+  ) {
+    return true;
+  }
+  const msg = String(err.message || '').toLowerCase();
+  if (msg.includes('network error') || msg.includes('timeout')) {
     return true;
   }
   const status = err.response?.status;
-  if (status === 502 || status === 503 || status === 504) {
-    return true; // Gateway / proxy down while in weak connectivity
+  if (status === 408 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504) {
+    return true; // Transient server / gateway / rate-limit error on weak connectivity
   }
   return false;
+};
+
+/** Retry a network call once after a short delay on transient connectivity drops. */
+export const withNetworkRetry = async <T>(
+  fn: () => Promise<T>,
+  retries = 1,
+  delayMs = 1200
+): Promise<T> => {
+  try {
+    return await fn();
+  } catch (err) {
+    if (retries > 0 && isNetworkOfflineError(err)) {
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+      return withNetworkRetry(fn, retries - 1, delayMs);
+    }
+    throw err;
+  }
+};
+
+const pruneOldTripCaches = (keepKey?: string): void => {
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(TRIP_CACHE_PREFIX) && k !== keepKey) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach(k => localStorage.removeItem(k));
+  } catch {
+    // ignore
+  }
 };
 
 export const getOfflineOutbox = (): OfflineTravelAction[] => {
@@ -43,11 +86,19 @@ export const getOfflineOutbox = (): OfflineTravelAction[] => {
 };
 
 export const saveOfflineOutbox = (items: OfflineTravelAction[]): void => {
+  const payload = JSON.stringify(items);
   try {
-    localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(OUTBOX_STORAGE_KEY, payload);
     window.dispatchEvent(new CustomEvent('offline-outbox-updated', { detail: { count: items.length } }));
-  } catch (e) {
-    console.error('Error saving offline travel outbox:', e);
+  } catch {
+    // Free up old trip caches if storage quota was hit and retry
+    pruneOldTripCaches();
+    try {
+      localStorage.setItem(OUTBOX_STORAGE_KEY, payload);
+      window.dispatchEvent(new CustomEvent('offline-outbox-updated', { detail: { count: items.length } }));
+    } catch (e) {
+      console.error('Error saving offline travel outbox:', e);
+    }
   }
 };
 
@@ -165,6 +216,8 @@ export const syncOfflineOutbox = async (
         await travelService.savePlan(item.payload);
       } else if (item.type === 'END_TRIP') {
         await travelService.endTrip(item.payload);
+      } else if (item.type === 'LOG_VISIT') {
+        await api.post('/visits', item.payload);
       }
 
       successfulIds.push(item.id);

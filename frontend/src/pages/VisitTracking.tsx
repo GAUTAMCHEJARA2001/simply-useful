@@ -16,6 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { externalApi } from '@/api/external.api';
 import { useFinancialYear } from '@/contexts/FinancialYearContext';
 import { leadService } from '@/api/services/lead.service';
+import { enqueueOfflineAction, isNetworkOfflineError, withNetworkRetry } from '@/utils/offlineTravelSync';
 
 /**
  * VISIT TRACKING (ELITE – MOBILE FIRST)
@@ -279,16 +280,36 @@ const VisitTracking: React.FC = () => {
     const combinedNextVisit = nextVisitDate 
       ? (nextVisitTimePart ? `${nextVisitDate}T${nextVisitTimePart}` : `${nextVisitDate}T00:00`)
       : '';
+    const clientVisitId = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? `v_${crypto.randomUUID().replace(/-/g, '').slice(0, 22)}`
+      : `v_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const payload = { ...form, id: clientVisitId, nextVisitTime: combinedNextVisit, soEmail: user?.email || '', date: new Date().toISOString().split('T')[0] };
     setSavingLoading(true);
     try {
-      await addVisit({ ...form, nextVisitTime: combinedNextVisit, soEmail: user?.email || '', date: new Date().toISOString().split('T')[0] });
+      await withNetworkRetry(() => addVisit(payload));
       toast({ title: '✅ Visit Recorded', description: 'GPS-sealed check-in saved.' });
       setDialogOpen(false);
       setNextVisitDate(''); setNextVisitTimePart('');
       setForm({ date: new Date().toISOString().split('T')[0], soEmail: user?.email || '', dealerName: '', remarks: '', nextFollowup: '', nextVisitTime: '', photo: '', gpsLocation: '', leadId: '' });
       setPunchStep(1);
-    } catch {
-      toast({ title: 'Sync Error', description: "Visit couldn't be saved.", variant: 'destructive' });
+    } catch (err: any) {
+      if (isNetworkOfflineError(err)) {
+        enqueueOfflineAction('LOG_VISIT', payload, `Visit: ${form.dealerName}`, payload.date);
+        toast({
+          title: '💾 Saved Offline (Outbox)',
+          description: `Visit for ${form.dealerName} saved on your device and will auto-sync when network returns.`,
+        });
+        setDialogOpen(false);
+        setNextVisitDate(''); setNextVisitTimePart('');
+        setForm({ date: new Date().toISOString().split('T')[0], soEmail: user?.email || '', dealerName: '', remarks: '', nextFollowup: '', nextVisitTime: '', photo: '', gpsLocation: '', leadId: '' });
+        setPunchStep(1);
+      } else {
+        toast({
+          title: 'Sync Error',
+          description: err?.response?.data?.message || err?.message || "Visit couldn't be saved.",
+          variant: 'destructive',
+        });
+      }
     } finally {
       setSavingLoading(false);
     }

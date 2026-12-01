@@ -418,6 +418,20 @@ def travel_add_unplanned_stop(request):
 
 
 @api_view(['POST'])
+def _upload_travel_photo(photo_data, folder: str = 'travel-photos'):
+    """Upload base64 travel/visit photo to Cloudinary when configured; fallback safely to raw data."""
+    if not photo_data or not isinstance(photo_data, str):
+        return photo_data
+    if not photo_data.startswith('data:image'):
+        return photo_data
+    try:
+        import cloudinary.uploader
+        upload_res = cloudinary.uploader.upload(photo_data, folder=folder)
+        return upload_res.get('secure_url') or photo_data
+    except Exception:
+        return photo_data
+
+
 def travel_punch_stop_visit(request):
     """
     Punch / Record execution outcome for a stop on the beat route.
@@ -498,7 +512,7 @@ def travel_punch_stop_visit(request):
         stop.next_visit_date = None
 
     if data.get('visit_photo'):
-        stop.visit_photo = data.get('visit_photo')
+        stop.visit_photo = _upload_travel_photo(data.get('visit_photo'), folder='visit-photos')
     if data.get('gps_location'):
         stop.gps_location = data.get('gps_location')
     if stop.visited and not stop.completed_at:
@@ -611,7 +625,9 @@ def travel_start(request):
 
     log.start_km = start_km
     log.vehicle_type = vehicle_type
-    log.start_photo = data.get('start_photo') or data.get('startPhoto') or log.start_photo
+    raw_start_photo = data.get('start_photo') or data.get('startPhoto')
+    if raw_start_photo:
+        log.start_photo = _upload_travel_photo(raw_start_photo, folder='travel-odometer')
     log.start_location = data.get('start_location') or data.get('startLocation') or log.start_location
     log.start_time = timezone.now()
     log.status = 'PENDING'
@@ -844,7 +860,9 @@ def travel_end(request):
     if log.approved_km is None or log.status == 'PENDING':
         log.approved_km = log.total_km
 
-    log.end_photo = data.get('end_photo') or log.end_photo
+    raw_end_photo = data.get('end_photo') or data.get('endPhoto')
+    if raw_end_photo:
+        log.end_photo = _upload_travel_photo(raw_end_photo, folder='travel-odometer')
     log.end_location = data.get('end_location') or log.end_location
     log.end_time = timezone.now()
 

@@ -426,14 +426,19 @@ interface DisplayedExpenseItem {
                     </div>
 
                     <p className="text-xs text-muted-foreground">
-                      <strong className="text-foreground">{e.date}</strong>
+                      <strong className="text-foreground">
+                        {e.date ? new Date(e.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                      </strong>
                       {e.remarks ? ` · ${e.remarks}` : ''}
                     </p>
 
-                    {isHr && e.soEmail && (
-                      <p className="text-[11px] text-muted-foreground flex items-center gap-1 font-mono">
-                        <span>Submitted By:</span>
-                        <strong className="text-foreground">{e.soEmail}</strong>
+                    {isHr && (e.soName || e.soEmail) && (
+                      <p className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-1">
+                        <span>For:</span>
+                        <strong className="text-foreground">{e.soName || e.soEmail}</strong>
+                        {e.soName && e.soEmail && e.soName.toLowerCase() !== e.soEmail.toLowerCase() && (
+                          <span className="font-mono text-[10px] opacity-80">({e.soEmail})</span>
+                        )}
                       </p>
                     )}
                     

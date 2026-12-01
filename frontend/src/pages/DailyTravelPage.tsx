@@ -60,6 +60,7 @@ import { SOScorecardTab } from './travel/components/SOScorecardTab';
 import { ImageViewerModal } from '@/components/ImageViewerModal';
 import {
   isNetworkOfflineError,
+  withNetworkRetry,
   getOfflineOutbox,
   enqueueOfflineAction,
   cacheTodayTrip,
@@ -680,7 +681,7 @@ export const DailyTravelPage: React.FC = () => {
       const officerName = (user?.name || user?.email?.split('@')[0] || 'Field Officer').toUpperCase();
       ctx.fillText(`👤 OFFICER: ${officerName} • 🛡️ VERIFIED GEO-STAMP PROOF`, textX, textY, maxTextWidth);
 
-      return canvas.toDataURL('image/jpeg', 0.82);
+      return canvas.toDataURL('image/jpeg', 0.72);
     } catch (e) {
       console.error('Error in embossGpsWatermark:', e);
       return '';
@@ -737,7 +738,7 @@ export const DailyTravelPage: React.FC = () => {
 
     try {
       setSubmitting(true);
-      const res = await travelService.startTrip(payload);
+      const res = await withNetworkRetry(() => travelService.startTrip(payload));
       toast({ title: 'Trip Started! 🚀', description: `Recorded starting at ${startKm} KM (${vehicleType})` });
       const logData = res.data?.data || null;
       setTodayLog(logData);
@@ -751,6 +752,7 @@ export const DailyTravelPage: React.FC = () => {
     } catch (err: any) {
       if (isNetworkOfflineError(err)) {
         enqueueOfflineAction('START_TRIP', payload, `Start Trip (${startKm} KM - ${vehicleType})`, todayStr);
+        setOutboxItems(getOfflineOutbox());
         const offlineLog: DailyTravelLogItem = {
           id: `offline-trv-${Date.now()}`,
           date: todayStr,
@@ -863,7 +865,7 @@ export const DailyTravelPage: React.FC = () => {
 
     try {
       setSubmitting(true);
-      const res = await travelService.endTrip(payload);
+      const res = await withNetworkRetry(() => travelService.endTrip(payload));
 
       const data = res.data?.data;
       toast({ 
@@ -876,6 +878,7 @@ export const DailyTravelPage: React.FC = () => {
     } catch (err: any) {
       if (isNetworkOfflineError(err)) {
         enqueueOfflineAction('END_TRIP', payload, `End Trip (${endKm} KM)`, todayStr);
+        setOutboxItems(getOfflineOutbox());
         const totalKmVal = Math.max(0, Number(endKm) - (todayLog?.start_km || 0));
         const offlineLog: DailyTravelLogItem = {
           ...(todayLog || ({} as any)),
@@ -978,7 +981,7 @@ export const DailyTravelPage: React.FC = () => {
           actual_collection_value: Number(cleanCollection) || 0,
         };
         try {
-          const resp = await travelService.addUnplannedStop(payload);
+          const resp = await withNetworkRetry(() => travelService.addUnplannedStop(payload));
           if (resp.data?.data?.id) {
             const savedStop = resp.data.data;
             setReconcilingStops(prev => prev.map(s => s.id === newStop.id ? savedStop : s));
@@ -1014,7 +1017,7 @@ export const DailyTravelPage: React.FC = () => {
           actual_status: 'PENDING',
         };
         try {
-          const resp = await travelService.addUnplannedStop(payload);
+          const resp = await withNetworkRetry(() => travelService.addUnplannedStop(payload));
           if (resp.data?.data?.id) {
             const savedStop = resp.data.data;
             setReconcilingStops(prev => prev.map(s => s.id === newStop.id ? savedStop : s));
@@ -1265,7 +1268,7 @@ export const DailyTravelPage: React.FC = () => {
 
       let savedStop: any = null;
       try {
-        const res = await travelService.punchStopVisit(payload);
+        const res = await withNetworkRetry(() => travelService.punchStopVisit(payload));
         savedStop = res.data?.data;
         toast({ 
           title: 'Visit Outcome Punched! 🎯', 
