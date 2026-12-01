@@ -29,7 +29,7 @@ from api.models import (
     Dealer, Distributor, DailyTravelLog, Visit, Stocktransaction,
     CreditNoteDiscountRequest, Labour, SalarySlip, DailyAttendance,
     LeaveRecord, PartyManualLedgerEntry, Bom, Bomitem,
-    Purchase, Purchaseitem
+    Purchase, Purchaseitem, Dispatchlog
 )
 from core.models import User, Company, Warehouse
 from api.services.costing_service import compute_product_warehouse_costs, compute_bom_cost_breakdown
@@ -415,85 +415,126 @@ def director_boardroom_command_center(request):
         billed_base_qs = billed_base_qs.filter(companyid_id=company_id)
         pending_base_qs = pending_base_qs.filter(companyid_id=company_id)
 
-    current_orders = billed_base_qs.filter(date__range=(start_dt, end_dt)).prefetch_related('orderitem_set__productid')
-    prev_orders = billed_base_qs.filter(date__range=(prev_start_dt, prev_end_dt)).prefetch_related('orderitem_set__productid')
-
     # Track unfulfilled pipeline orders in the same period separately for transparency
     period_pending_orders = pending_base_qs.filter(date__range=(start_dt, end_dt))
     pending_orders_count = period_pending_orders.count()
     pending_orders_value = float(period_pending_orders.aggregate(s=Sum('grandtotal'))['s'] or 0.0)
 
-    def _calc_sales_and_cogs(orders_qs):
+    def _calc_period_sales_and_cogs(p_start_dt, p_end_dt):
+        """
+        Calculate realized sales and BOM/FIFO COGS for a period using actual
+        Dispatchlog.dispatchdate when dispatches exist (matching SalesTab),
+        falling back to Order.date for billed orders without a Dispatchlog.
+        """
         gross_rev = 0.0
         total_rm_cogs = 0.0
         uncosted_rev = 0.0
         uncosted_skus = set()
-        order_count = 0
+        counted_order_ids = set()
         total_items_sold = 0
         top_sku_map = {}
 
-        for ord_obj in orders_qs:
-            order_count += 1
+        def _accumulate_line(pid, prod, net_qty, price, raw_qty, item_total):
+            nonlocal gross_rev, total_rm_cogs, uncosted_rev, total_items_sold
+            if net_qty <= 0:
+                return
+            if raw_qty is not None and net_qty == raw_qty and item_total is not None:
+                line_revenue = float(item_total)
+            else:
+                line_revenue = round(net_qty * price, 2)
+
+            gross_rev += line_revenue
+            total_items_sold += int(net_qty)
+
+            unit_cogs, cost_source = _lookup_unit_cogs(pid, prod)
+            line_cogs = round(net_qty * unit_cogs, 2)
+            total_rm_cogs += line_cogs
+
+            if cost_source == 'UNCOSTED':
+                uncosted_rev += line_revenue
+                uncosted_skus.add((prod.name if prod else None) or str(pid))
+
+            prod_name = (prod.name if prod else None) or cost_map_by_id.get(pid, {}).get('name') or f"SKU-{pid}"
+            sku_code = (prod.productcode if prod else None) or cost_map_by_id.get(pid, {}).get('sku') or ''
+            if pid not in top_sku_map:
+                top_sku_map[pid] = {
+                    'id': pid,
+                    'name': prod_name,
+                    'code': sku_code,
+                    'units_sold': 0,
+                    'revenue': 0.0,
+                    'cogs': 0.0,
+                    'unit_rm_cost': round(unit_cogs, 2),
+                    'cost_source': cost_source,
+                }
+            top_sku_map[pid]['units_sold'] += int(net_qty)
+            top_sku_map[pid]['revenue'] += line_revenue
+            top_sku_map[pid]['cogs'] += line_cogs
+
+        def _accumulate_order_items(ord_obj):
             items = list(ord_obj.orderitem_set.all())
             if not items:
-                gross_rev += float(ord_obj.grandtotal or 0.0)
-                continue
-
+                gross_rev_add = float(ord_obj.grandtotal or 0.0)
+                return gross_rev_add
             for item in items:
                 raw_qty = float(item.qty or 0.0)
                 sent_qty = float(item.sentqty or 0.0)
                 ret_qty = float(item.returnedqty or 0.0)
+                net_qty = max(0.0, (sent_qty if sent_qty > 0 else raw_qty) - ret_qty)
+                _accumulate_line(
+                    item.productid_id,
+                    getattr(item, 'productid', None),
+                    net_qty,
+                    float(item.price or 0.0),
+                    raw_qty,
+                    item.total,
+                )
+            return 0.0
 
-                # Net billed quantity (respects partial dispatch and returns)
-                if sent_qty > 0:
-                    net_qty = max(0.0, sent_qty - ret_qty)
-                else:
-                    net_qty = max(0.0, raw_qty - ret_qty)
+        # 1. Orders attributed by actual Dispatchlog.dispatchdate
+        dispatch_logs_qs = (
+            Dispatchlog.objects.filter(
+                orderid__in=billed_base_qs,
+                dispatchdate__range=(p_start_dt, p_end_dt),
+            )
+            .select_related('orderid')
+            .prefetch_related('items__productid', 'orderid__orderitem_set__productid')
+        )
+        for log in dispatch_logs_qs:
+            ord_obj = log.orderid
+            if not ord_obj:
+                continue
+            counted_order_ids.add(ord_obj.id)
+            log_items = list(log.items.all())
+            if not log_items:
+                gross_rev += _accumulate_order_items(ord_obj)
+                continue
+            oi_by_pid = {oi.productid_id: oi for oi in ord_obj.orderitem_set.all()}
+            for li in log_items:
+                oi = oi_by_pid.get(li.productid_id)
+                disp_qty = float(li.qty or 0.0)
+                ret_qty = float(oi.returnedqty or 0.0) if oi else 0.0
+                # Subtract returned qty only up to this dispatch qty when single-dispatch or full match
+                net_qty = max(0.0, disp_qty - min(disp_qty, ret_qty)) if (oi and oi.sentqty and float(oi.sentqty) <= disp_qty) else disp_qty
+                price = float(oi.price or 0.0) if oi else 0.0
+                raw_qty = float(oi.qty or 0.0) if oi else None
+                item_total = oi.total if oi else None
+                prod = getattr(li, 'productid', None) or (getattr(oi, 'productid', None) if oi else None)
+                _accumulate_line(li.productid_id, prod, net_qty, price, raw_qty, item_total)
 
-                if net_qty <= 0:
-                    continue
+        # 2. Fallback: billed orders without any Dispatchlog record use Order.date
+        direct_orders_qs = (
+            billed_base_qs.filter(date__range=(p_start_dt, p_end_dt), dispatchlog__isnull=True)
+            .prefetch_related('orderitem_set__productid')
+        )
+        for ord_obj in direct_orders_qs:
+            counted_order_ids.add(ord_obj.id)
+            gross_rev += _accumulate_order_items(ord_obj)
 
-                price = float(item.price or 0.0)
-                if net_qty == raw_qty and item.total is not None:
-                    line_revenue = float(item.total)
-                else:
-                    line_revenue = round(net_qty * price, 2)
+        return gross_rev, total_rm_cogs, len(counted_order_ids), total_items_sold, list(top_sku_map.values()), uncosted_rev, len(uncosted_skus)
 
-                gross_rev += line_revenue
-                total_items_sold += int(net_qty)
-
-                pid = item.productid_id
-                prod = getattr(item, 'productid', None)
-                unit_cogs, cost_source = _lookup_unit_cogs(pid, prod)
-
-                line_cogs = round(net_qty * unit_cogs, 2)
-                total_rm_cogs += line_cogs
-
-                if cost_source == 'UNCOSTED':
-                    uncosted_rev += line_revenue
-                    uncosted_skus.add((prod.name if prod else None) or str(pid))
-
-                prod_name = (prod.name if prod else None) or cost_map_by_id.get(pid, {}).get('name') or f"SKU-{pid}"
-                sku_code = (prod.productcode if prod else None) or cost_map_by_id.get(pid, {}).get('sku') or ''
-                if pid not in top_sku_map:
-                    top_sku_map[pid] = {
-                        'id': pid,
-                        'name': prod_name,
-                        'code': sku_code,
-                        'units_sold': 0,
-                        'revenue': 0.0,
-                        'cogs': 0.0,
-                        'unit_rm_cost': round(unit_cogs, 2),
-                        'cost_source': cost_source,
-                    }
-                top_sku_map[pid]['units_sold'] += int(net_qty)
-                top_sku_map[pid]['revenue'] += line_revenue
-                top_sku_map[pid]['cogs'] += line_cogs
-
-        return gross_rev, total_rm_cogs, order_count, total_items_sold, list(top_sku_map.values()), uncosted_rev, len(uncosted_skus)
-
-    gross_sales, rm_consumption, order_count, units_sold, sku_breakdown, uncosted_sales, uncosted_sku_count = _calc_sales_and_cogs(current_orders)
-    prev_gross_sales, prev_rm_consumption, prev_order_count, _, _, _, _ = _calc_sales_and_cogs(prev_orders)
+    gross_sales, rm_consumption, order_count, units_sold, sku_breakdown, uncosted_sales, uncosted_sku_count = _calc_period_sales_and_cogs(start_dt, end_dt)
+    prev_gross_sales, prev_rm_consumption, prev_order_count, _, _, _, _ = _calc_period_sales_and_cogs(prev_start_dt, prev_end_dt)
 
     def _pct_delta(curr, prev):
         if prev <= 0:
@@ -715,8 +756,7 @@ def director_boardroom_command_center(request):
         m_end_d = datetime.date(y, m, calendar.monthrange(y, m)[1])
         m_start_dt, m_end_dt = _ist_day_bounds(m_start_d, m_end_d)
 
-        m_orders_qs = billed_base_qs.filter(date__range=(m_start_dt, m_end_dt)).prefetch_related('orderitem_set__productid')
-        m_sales, m_cogs, _, _, _, _, _ = _calc_sales_and_cogs(m_orders_qs)
+        m_sales, m_cogs, _, _, _, _, _ = _calc_period_sales_and_cogs(m_start_dt, m_end_dt)
 
         m_rcpts = receipt_base_qs.filter(created_at__range=(m_start_dt, m_end_dt))
         m_coll = float(m_rcpts.aggregate(s=Sum('amount'))['s'] or 0.0)
@@ -851,9 +891,8 @@ def director_boardroom_command_center(request):
     top_purch_items = sorted(top_purch_items, key=lambda x: x['total'], reverse=True)
 
     # 16d. Filtered Other Expenses (Travel, Factory, Utilities, Miscellaneous)
-    today_exp_qs = Expense.objects.filter(
-        Q(date__range=(start_dt, end_dt)) | Q(createdat__range=(start_dt, end_dt))
-    )
+    # Match exact expense voucher `date` (same as Net Operating Surplus) so backdated entries aren't double-counted.
+    today_exp_qs = Expense.objects.filter(date__range=(start_dt, end_dt))
     if company_id:
         today_exp_qs = today_exp_qs.filter(companyid_id=company_id)
 
