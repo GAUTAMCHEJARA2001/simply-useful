@@ -69,7 +69,7 @@ export default function DailyPlannerPage() {
   const roleUpper = (user?.role || '').toUpperCase();
   const isManager =
     Boolean((user as any)?.is_superuser) ||
-    ['SUPERADMIN', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR'].includes(roleUpper);
+    ['SUPERADMIN', 'SUPER_ADMIN', 'HR'].includes(roleUpper);
 
   const [activeTab, setActiveTab] = useState<'today' | 'tomorrow' | 'analysis' | 'team'>('today');
   const [selectedDate, setSelectedDate] = useState<string>(getIstTodayStr);

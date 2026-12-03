@@ -25,7 +25,7 @@ from api.models import (
 from core.models import User
 
 IST = ZoneInfo('Asia/Kolkata')
-MANAGER_ROLES = {'SUPERADMIN', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR'}
+MANAGER_ROLES = {'SUPERADMIN', 'SUPER_ADMIN', 'HR'}
 VALID_STATUSES = {'PLANNED', 'IN_PROGRESS', 'COMPLETED', 'PARTIAL', 'NOT_DONE', 'CARRIED_FORWARD'}
 VALID_PRIORITIES = {'HIGH', 'MEDIUM', 'LOW'}
 MISS_TAGS = {
