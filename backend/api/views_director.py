@@ -533,8 +533,53 @@ def director_boardroom_command_center(request):
 
         return gross_rev, total_rm_cogs, len(counted_order_ids), total_items_sold, list(top_sku_map.values()), uncosted_rev, len(uncosted_skus)
 
-    gross_sales, rm_consumption, order_count, units_sold, sku_breakdown, uncosted_sales, uncosted_sku_count = _calc_period_sales_and_cogs(start_dt, end_dt)
-    prev_gross_sales, prev_rm_consumption, prev_order_count, _, _, _, _ = _calc_period_sales_and_cogs(prev_start_dt, prev_end_dt)
+    def _calc_actual_rm_consumed(p_start_dt, p_end_dt):
+        """Actual factory raw material consumed (Stocktransaction CONSUMED * FIFO/WAC cost)."""
+        cons_qs = Stocktransaction.objects.filter(
+            transactiontype='CONSUMED',
+            is_deleted=False,
+            createdat__range=(p_start_dt, p_end_dt),
+        ).exclude(reason='REJECTED')
+        if company_id:
+            cons_qs = cons_qs.filter(productid__companyid_id=company_id)
+
+        cons_kg = 0.0
+        cons_val = 0.0
+        cons_by_prod = {}
+        for cst in cons_qs.select_related('productid', 'productid__unitid'):
+            p_id = cst.productid_id
+            qty_abs = abs(float(cst.quantity or 0.0))
+            cons_kg += qty_abs
+            uc_info = cost_map_by_id.get(p_id, {})
+            uc = float(uc_info.get('effectiveCost') or 0.0)
+            item_val = qty_abs * uc
+            cons_val += item_val
+
+            if p_id not in cons_by_prod:
+                unit_name = cst.productid.unitid.name if (cst.productid and getattr(cst.productid, 'unitid', None)) else 'KG'
+                cons_by_prod[p_id] = {
+                    'product_id': str(p_id),
+                    'name': cst.productid.name if cst.productid else (uc_info.get('name') or 'Raw Material'),
+                    'code': cst.productid.productcode if (cst.productid and cst.productid.productcode) else '',
+                    'qty': 0.0,
+                    'unit': unit_name,
+                    'rate': round(uc, 2),
+                    'total_val': 0.0,
+                }
+            cons_by_prod[p_id]['qty'] += qty_abs
+            cons_by_prod[p_id]['total_val'] += item_val
+
+        items_sorted = sorted(list(cons_by_prod.values()), key=lambda x: x['total_val'], reverse=True)
+        for item in items_sorted:
+            item['qty'] = round(item['qty'], 2)
+            item['total_val'] = round(item['total_val'], 2)
+        return cons_kg, cons_val, items_sorted, len(cons_by_prod)
+
+    gross_sales, _, order_count, units_sold, sku_breakdown, uncosted_sales, _ = _calc_period_sales_and_cogs(start_dt, end_dt)
+    prev_gross_sales, _, prev_order_count, _, _, _, _ = _calc_period_sales_and_cogs(prev_start_dt, prev_end_dt)
+    today_cons_kg, today_cons_val, today_cons_items, today_cons_mat_count = _calc_actual_rm_consumed(start_dt, end_dt)
+    rm_consumption = today_cons_val
+    uncosted_sku_count = 0
 
     def _pct_delta(curr, prev):
         if prev <= 0:
@@ -560,10 +605,8 @@ def director_boardroom_command_center(request):
     net_sales = max(0.0, gross_sales - current_approved_cns)
 
     # 6. Gross Profit & Margin %
-    # Compute margin over costed revenue if some traded SKUs are uncosted, while showing true total profit
     gross_profit = gross_sales - rm_consumption
-    costed_sales = max(0.0, gross_sales - uncosted_sales)
-    gross_margin_pct = round(((costed_sales - rm_consumption) / max(1.0, costed_sales)) * 100, 1) if costed_sales > 0 else 0.0
+    gross_margin_pct = round((gross_profit / max(1.0, gross_sales)) * 100, 1) if gross_sales > 0 else 0.0
     cogs_ratio_pct = round((rm_consumption / max(1.0, gross_sales)) * 100, 1) if gross_sales > 0 else 0.0
 
     # 7. Accurate Total Payroll Liabilities (Fixed + Variable Daily Wages + OT + Bag Incentives)
@@ -761,7 +804,8 @@ def director_boardroom_command_center(request):
         m_end_d = datetime.date(y, m, calendar.monthrange(y, m)[1])
         m_start_dt, m_end_dt = _ist_day_bounds(m_start_d, m_end_d)
 
-        m_sales, m_cogs, _, _, _, _, _ = _calc_period_sales_and_cogs(m_start_dt, m_end_dt)
+        m_sales, _, _, _, _, _, _ = _calc_period_sales_and_cogs(m_start_dt, m_end_dt)
+        _, m_cogs, _, _ = _calc_actual_rm_consumed(m_start_dt, m_end_dt)
 
         m_rcpts = receipt_base_qs.filter(created_at__range=(m_start_dt, m_end_dt))
         m_coll = float(m_rcpts.aggregate(s=Sum('amount'))['s'] or 0.0)
@@ -809,45 +853,7 @@ def director_boardroom_command_center(request):
 
     today_prod_items = sorted(list(today_prod_by_prod.values()), key=lambda x: x['units'], reverse=True)
 
-    # 16b. Filtered Consumption in Production
-    today_cons_qs = Stocktransaction.objects.filter(
-        transactiontype='CONSUMED',
-        is_deleted=False,
-        createdat__range=(start_dt, end_dt)
-    ).exclude(reason='REJECTED')
-    if company_id:
-        today_cons_qs = today_cons_qs.filter(productid__companyid_id=company_id)
-
-    today_cons_kg = 0.0
-    today_cons_val = 0.0
-    today_cons_by_prod = {}
-    for cst in today_cons_qs.select_related('productid', 'productid__unitid'):
-        p_id = cst.productid_id
-        qty_abs = abs(float(cst.quantity or 0.0))
-        today_cons_kg += qty_abs
-        uc_info = cost_map_by_id.get(p_id, {})
-        uc = float(uc_info.get('effectiveCost') or 0.0)
-        item_val = qty_abs * uc
-        today_cons_val += item_val
-
-        if p_id not in today_cons_by_prod:
-            unit_name = cst.productid.unitid.name if (cst.productid and getattr(cst.productid, 'unitid', None)) else 'KG'
-            today_cons_by_prod[p_id] = {
-                'product_id': str(p_id),
-                'name': cst.productid.name if cst.productid else (uc_info.get('name') or 'Raw Material'),
-                'code': cst.productid.productcode if (cst.productid and cst.productid.productcode) else '',
-                'qty': 0.0,
-                'unit': unit_name,
-                'rate': round(uc, 2),
-                'total_val': 0.0,
-            }
-        today_cons_by_prod[p_id]['qty'] += qty_abs
-        today_cons_by_prod[p_id]['total_val'] += item_val
-
-    today_cons_items = sorted(list(today_cons_by_prod.values()), key=lambda x: x['total_val'], reverse=True)
-    for item in today_cons_items:
-        item['qty'] = round(item['qty'], 2)
-        item['total_val'] = round(item['total_val'], 2)
+    # 16b. Filtered Consumption in Production (reuses _calc_actual_rm_consumed above)
 
     # 16c. Filtered Purchases (Inward Goods & Raw Materials)
     today_purch_qs = Purchase.objects.filter(
@@ -948,7 +954,7 @@ def director_boardroom_command_center(request):
         'consumption': {
             'total_kg': round(today_cons_kg, 1),
             'total_val': round(today_cons_val, 2),
-            'materials_count': len(today_cons_by_prod),
+            'materials_count': today_cons_mat_count,
             'items': today_cons_items[:15],
         },
         'purchases': {

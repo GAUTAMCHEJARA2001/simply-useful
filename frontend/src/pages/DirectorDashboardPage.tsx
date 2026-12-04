@@ -604,7 +604,7 @@ export const DirectorDashboardPage: React.FC = () => {
           <div className="absolute top-0 right-0 w-20 h-20 bg-amber-500/10 rounded-full blur-xl pointer-events-none" />
           <CardContent className="p-4 space-y-2">
             <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-              <span>RM CONSUMPTION (COGS)</span>
+              <span>RM CONSUMPTION (ACTUAL)</span>
               <Layers className="w-4 h-4 text-amber-600" />
             </div>
             <div className="text-xl sm:text-2xl font-black text-amber-950 dark:text-amber-100">
