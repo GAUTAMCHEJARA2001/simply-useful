@@ -1226,6 +1226,67 @@ class ProductOpeningStockSyncTests(TenantAwareTestCase):
         self.assertEqual(ledger_res.json()['data']['items'][0]['balance'], 0.0)
 
 
+class BomBulkVariantTests(TenantAwareTestCase):
+    def test_bulk_generate_variants_and_sync_base(self):
+        from rest_framework.test import APIClient
+        from api.models import Bom, Bomitem
+
+        admin = User.objects.create(
+            id="usr_bom_admin", email="bom.admin@example.com", name="BOM Admin",
+            role="SUPERADMIN", active=True, companyid=self.company
+        )
+        cat = Category.objects.create(name="Joint Filler", active=True, companyid=self.company)
+        p_base = Product.objects.create(
+            id="jf_base", productcode="JF-BASE", name="Joint Filler Base", bagsize="50 KG",
+            categoryid=cat, rate=100, gst=18, active=True, openingstock=0, minimumstock=0, companyid=self.company
+        )
+        p_black = Product.objects.create(
+            id="jf_black", productcode="JF-BLK", name="Joint Filler Black", bagsize="50 KG",
+            categoryid=cat, rate=120, gst=18, active=True, openingstock=0, minimumstock=0, companyid=self.company
+        )
+        p_pink = Product.objects.create(
+            id="jf_pink", productcode="JF-PNK", name="Joint Filler Pink", bagsize="50 KG",
+            categoryid=cat, rate=120, gst=18, active=True, openingstock=0, minimumstock=0, companyid=self.company
+        )
+
+        base_bom = Bom.objects.create(
+            id="bom_jf_base", productcode=p_base.productcode, name=p_base.name,
+            companyid=self.company, outputquantity=100.0, status="APPROVED"
+        )
+        Bomitem.objects.create(id="bi_wc", bomid=base_bom, materialname="White Cement", qty=50.0, unit="KG")
+        Bomitem.objects.create(id="bi_dol", bomid=base_bom, materialname="Dolomite", qty=50.0, unit="KG")
+
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        gen_res = client.post('/api/v1/bom/bulk-generate-variants', {
+            'baseBomId': base_bom.id,
+            'variants': [
+                {'productId': p_black.id, 'pigmentName': 'Black Iron Oxide', 'pigmentQty': 2.0, 'pigmentUnit': 'KG'},
+                {'productId': p_pink.id, 'pigmentName': 'Pink Iron Oxide', 'pigmentQty': 1.5, 'pigmentUnit': 'KG'},
+            ],
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(gen_res.status_code, 200)
+        self.assertEqual(gen_res.json()['data']['created_count'], 2)
+
+        black_bom = Bom.objects.get(productcode="JF-BLK")
+        black_items = {bi.materialname: bi.qty for bi in Bomitem.objects.filter(bomid=black_bom)}
+        self.assertEqual(black_items, {'White Cement': 50.0, 'Dolomite': 50.0, 'Black Iron Oxide': 2.0})
+
+        # Update Base BOM White Cement 50 -> 48 and sync to Black BOM
+        Bomitem.objects.filter(id="bi_wc").update(qty=48.0)
+        sync_res = client.post('/api/v1/bom/sync-base', {
+            'baseBomId': base_bom.id,
+            'targetBomIds': [black_bom.id],
+        }, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(sync_res.status_code, 200)
+        self.assertEqual(sync_res.json()['data']['synced_count'], 1)
+
+        synced_items = {bi.materialname: bi.qty for bi in Bomitem.objects.filter(bomid=black_bom)}
+        self.assertEqual(synced_items, {'White Cement': 48.0, 'Dolomite': 50.0, 'Black Iron Oxide': 2.0})
+
+
+
 
 
 
