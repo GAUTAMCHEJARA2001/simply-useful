@@ -727,6 +727,11 @@ def director_boardroom_command_center(request):
 
     sku_breakdown.sort(key=lambda x: (x['cost_source'] != 'UNCOSTED', x['gross_profit'], x['revenue']), reverse=True)
     top_5_margin_skus = sku_breakdown[:5]
+    cogs_audit_skus = sorted(
+        [s for s in sku_breakdown if s.get('cogs', 0) > 0],
+        key=lambda x: (x['cogs'] - x['revenue'], x['cogs']),
+        reverse=True,
+    )[:40]
 
     # 14. Waterfall Profit Step-down
     waterfall_breakdown = [
@@ -1036,6 +1041,7 @@ def director_boardroom_command_center(request):
             }
         },
         'top_margin_products': top_5_margin_skus,
+        'cogs_audit_skus': cogs_audit_skus,
         'waterfall': waterfall_breakdown,
         'trend': six_months_trend,
         'today_pulse': today_pulse_data,

@@ -63,6 +63,7 @@ export const DirectorDashboardPage: React.FC = () => {
   const [privacyMask, setPrivacyMask] = useState(false);
   const [unitMode, setUnitMode] = useState<'LAKHS' | 'FULL'>('LAKHS');
   const [activePulseTab, setActivePulseTab] = useState<'production' | 'consumption' | 'purchases' | 'expenses' | null>(null);
+  const [showCogsAudit, setShowCogsAudit] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<DirectorDashboardData | null>(null);
@@ -595,7 +596,11 @@ export const DirectorDashboardPage: React.FC = () => {
         </Card>
 
         {/* Card 3: Raw Material Consumption (COGS) */}
-        <Card className="border border-amber-200 dark:border-amber-950 bg-gradient-to-b from-white to-amber-50/40 dark:from-slate-900 dark:to-amber-950/20 shadow-sm relative overflow-hidden">
+        <Card
+          onClick={() => setShowCogsAudit(true)}
+          className="cursor-pointer border border-amber-200 dark:border-amber-950 bg-gradient-to-b from-white to-amber-50/40 dark:from-slate-900 dark:to-amber-950/20 shadow-sm hover:shadow-md hover:border-amber-400 transition-all relative overflow-hidden"
+          title="Click to inspect SKU-by-SKU COGS vs Sales breakdown"
+        >
           <div className="absolute top-0 right-0 w-20 h-20 bg-amber-500/10 rounded-full blur-xl pointer-events-none" />
           <CardContent className="p-4 space-y-2">
             <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
@@ -616,6 +621,9 @@ export const DirectorDashboardPage: React.FC = () => {
                 {ticker?.uncosted_sku_count} SKU(s) missing BOM/purchase cost
               </div>
             )}
+            <div className="text-[10px] font-bold text-amber-800 dark:text-amber-300 flex items-center justify-end gap-0.5 pt-0.5">
+              Inspect SKUs <ChevronRight className="w-3 h-3" />
+            </div>
           </CardContent>
         </Card>
 
@@ -1427,6 +1435,71 @@ export const DirectorDashboardPage: React.FC = () => {
                 </div>
               </div>
             )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* COGS / SKU Cost vs Sales Audit Dialog */}
+      <Dialog open={showCogsAudit} onOpenChange={setShowCogsAudit}>
+        <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Layers className="w-5 h-5 text-amber-600" />
+              SKU Cost vs. Sales Audit (Highest COGS Impact First)
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            SKUs highlighted in red have <strong>COGS &gt; Sales Revenue</strong> (usually due to a BOM batch size = 1 or a unit mismatch between Purchase and BOM).
+          </p>
+          <div className="overflow-auto flex-1 border rounded-lg">
+            <table className="w-full text-xs">
+              <thead className="bg-muted/60 sticky top-0">
+                <tr className="border-b text-left">
+                  <th className="p-2.5">SKU / Product</th>
+                  <th className="p-2.5 text-right">Units Sold</th>
+                  <th className="p-2.5 text-right">Unit RM Cost</th>
+                  <th className="p-2.5 text-right">Sales ₹</th>
+                  <th className="p-2.5 text-right">COGS ₹</th>
+                  <th className="p-2.5 text-right">Gross Profit</th>
+                  <th className="p-2.5">Cost Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data?.cogs_audit_skus || []).length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-6 text-center text-muted-foreground">
+                      No costed SKUs found in this period.
+                    </td>
+                  </tr>
+                ) : (
+                  (data?.cogs_audit_skus || []).map((sku) => {
+                    const isLoss = sku.cogs > sku.revenue;
+                    return (
+                      <tr key={sku.id} className={`border-b last:border-0 ${isLoss ? 'bg-rose-50/60 dark:bg-rose-950/20' : ''}`}>
+                        <td className="p-2.5 font-medium">
+                          {sku.name}
+                          {sku.code && <span className="ml-1.5 text-[10px] text-muted-foreground">({sku.code})</span>}
+                        </td>
+                        <td className="p-2.5 text-right">{sku.units_sold}</td>
+                        <td className="p-2.5 text-right font-mono">{formatCurrency(sku.unit_rm_cost)}</td>
+                        <td className="p-2.5 text-right">{formatCurrency(sku.revenue)}</td>
+                        <td className={`p-2.5 text-right font-bold ${isLoss ? 'text-rose-700' : ''}`}>
+                          {formatCurrency(sku.cogs)}
+                        </td>
+                        <td className={`p-2.5 text-right font-semibold ${isLoss ? 'text-rose-700' : 'text-emerald-700'}`}>
+                          {formatCurrency(sku.gross_profit)} ({sku.margin_pct}%)
+                        </td>
+                        <td className="p-2.5">
+                          <Badge variant="outline" className="text-[10px]">
+                            {sku.cost_source}
+                          </Badge>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         </DialogContent>
       </Dialog>

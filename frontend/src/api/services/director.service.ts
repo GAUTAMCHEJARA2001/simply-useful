@@ -180,6 +180,30 @@ export interface DirectorDashboardData {
     cogs: number;
     surplus: number;
   }>;
+  top_margin_products?: Array<{
+    id: string;
+    name: string;
+    code?: string;
+    units_sold: number;
+    revenue: number;
+    cogs: number;
+    unit_rm_cost: number;
+    cost_source: string;
+    gross_profit: number;
+    margin_pct: number;
+  }>;
+  cogs_audit_skus?: Array<{
+    id: string;
+    name: string;
+    code?: string;
+    units_sold: number;
+    revenue: number;
+    cogs: number;
+    unit_rm_cost: number;
+    cost_source: string;
+    gross_profit: number;
+    margin_pct: number;
+  }>;
   today_pulse?: TodayPulseData;
 }
 
