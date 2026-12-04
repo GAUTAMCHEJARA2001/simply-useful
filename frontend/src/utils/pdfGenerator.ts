@@ -42,6 +42,40 @@ const setTextFieldSafely = (form: any, fieldName: string, value: string | undefi
   }
 };
 
+const setTwoLineTextField = (
+  form: any,
+  line1Field: string,
+  line2Field: string,
+  value: string | undefined | null
+) => {
+  if (!value) return;
+  const strVal = String(value).trim();
+  if (!strVal) return;
+
+  let maxLen = 30;
+  try {
+    const f1 = form.getTextField(line1Field);
+    const ml = f1?.getMaxLength?.();
+    if (ml !== undefined && ml > 0) maxLen = ml;
+  } catch (e) {}
+
+  if (strVal.length <= maxLen) {
+    setTextFieldSafely(form, line1Field, strVal);
+    return;
+  }
+
+  let splitIdx = strVal.lastIndexOf(' ', maxLen);
+  if (splitIdx < Math.floor(maxLen * 0.4)) {
+    splitIdx = maxLen;
+  }
+  const line1 = strVal.slice(0, splitIdx).trim();
+  const line2 = strVal.slice(splitIdx).trim();
+  setTextFieldSafely(form, line1Field, line1);
+  if (line2) {
+    setTextFieldSafely(form, line2Field, line2);
+  }
+};
+
 const setCheckboxSafely = (form: any, fieldName: string) => {
   try {
     const field = form.getCheckBox(fieldName);
@@ -112,13 +146,13 @@ export const generateRTGSSlip = async (data: RTGSData) => {
     setTextFieldSafely(form, 'MobileOther Number-0', phone);
 
     // 4. Beneficiary (Employee / Payee) Details
-    setTextFieldSafely(form, 'ben-name', (data.beneficiaryName || '').toUpperCase());
+    setTwoLineTextField(form, 'ben-name', 'Textfield-163', (data.beneficiaryName || '').toUpperCase());
     setTextFieldSafely(form, 'Beneficiary Account Number', (data.accountNumber || '').trim());
     setTextFieldSafely(form, 'Reconfirm Account Number', (data.accountNumber || '').trim());
     setTextFieldSafely(form, 'Beneficiary Bank Name', (data.bankName || '').toUpperCase());
     setTextFieldSafely(form, 'Beneficiary Bank IFSC Code', (data.ifscCode || '').toUpperCase().trim());
     setTextFieldSafely(form, 'ben-br', (data.beneficiaryBranch || data.branch || 'NAVSARI').toUpperCase());
-    setTextFieldSafely(form, 'sender to rec', (data.narration || `SALARY ${rawDate}`).toUpperCase());
+    setTwoLineTextField(form, 'sender to rec', 'Textfield-284', (data.narration || `SALARY ${rawDate}`).toUpperCase());
 
     // 5. Select Radio Button for Individual/Entity
     try {
@@ -206,13 +240,13 @@ export const generateCombinedBulkRTGSPdf = async (items: RTGSData[], filename?: 
     setTextFieldSafely(form, 'MobileOther Number-0', phone);
 
     // Beneficiary Details
-    setTextFieldSafely(form, 'ben-name', (data.beneficiaryName || '').toUpperCase());
+    setTwoLineTextField(form, 'ben-name', 'Textfield-163', (data.beneficiaryName || '').toUpperCase());
     setTextFieldSafely(form, 'Beneficiary Account Number', (data.accountNumber || '').trim());
     setTextFieldSafely(form, 'Reconfirm Account Number', (data.accountNumber || '').trim());
     setTextFieldSafely(form, 'Beneficiary Bank Name', (data.bankName || '').toUpperCase());
     setTextFieldSafely(form, 'Beneficiary Bank IFSC Code', (data.ifscCode || '').toUpperCase().trim());
     setTextFieldSafely(form, 'ben-br', (data.beneficiaryBranch || data.branch || 'NAVSARI').toUpperCase());
-    setTextFieldSafely(form, 'sender to rec', (data.narration || `RTGS ${rawDate}`).toUpperCase());
+    setTwoLineTextField(form, 'sender to rec', 'Textfield-284', (data.narration || `RTGS ${rawDate}`).toUpperCase());
 
     try {
       const radio = form.getRadioGroup('RadioButton');
