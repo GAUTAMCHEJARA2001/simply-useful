@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "place.run.simply_useful.www.twa",
+      "sha256_cert_fingerprints": [
+        "99:AB:AE:73:12:34:99:D5:BD:52:88:30:FF:1F:85:0F:1E:31:26:FC:91:79:E8:AE:D3:A2:07:1F:86:42:03:41"
+      ]
+    }
+  }
+]
