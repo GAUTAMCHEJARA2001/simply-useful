@@ -200,13 +200,28 @@ export const SalarySlipPdfModal: React.FC<SalarySlipPdfModalProps> = ({
         margin: [6, 6, 6, 6],
         filename,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, logging: false },
+        html2canvas: { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff', logging: false },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
         pagebreak: { mode: ['css', 'legacy'], after: '.payslip-page-break' }
       };
 
-      const { default: html2pdf } = await import('html2pdf.js');
-      await html2pdf().set(opt).from(element).save();
+      const mod: any = await import('html2pdf.js');
+      const html2pdf = mod?.default?.default || mod?.default || mod;
+      if (typeof html2pdf !== 'function') {
+        throw new Error('PDF library failed to initialize');
+      }
+      try {
+        await html2pdf().set(opt).from(element).save();
+      } catch (corsErr) {
+        // Retry without external CORS image tainting if company logo blocks canvas export
+        await html2pdf()
+          .set({
+            ...opt,
+            html2canvas: { scale: 2, useCORS: false, allowTaint: false, backgroundColor: '#ffffff', logging: false },
+          })
+          .from(element)
+          .save();
+      }
       toast({ title: 'PDF Downloaded', description: `Successfully generated ${filename}` });
     } catch (err: any) {
       console.error('PDF Generation Error:', err);

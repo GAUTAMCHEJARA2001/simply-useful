@@ -67,9 +67,12 @@ export default function DailyPlannerPage() {
   const { user } = useAuth();
 
   const roleUpper = (user?.role || '').toUpperCase();
-  const isManager =
+  const isSuperAdmin =
     Boolean((user as any)?.is_superuser) ||
-    ['SUPERADMIN', 'SUPER_ADMIN', 'HR'].includes(roleUpper);
+    ['SUPERADMIN', 'SUPER_ADMIN'].includes(roleUpper);
+  const isManager =
+    isSuperAdmin ||
+    roleUpper === 'HR';
 
   const [activeTab, setActiveTab] = useState<'today' | 'tomorrow' | 'analysis' | 'team'>('today');
   const [selectedDate, setSelectedDate] = useState<string>(getIstTodayStr);
@@ -184,10 +187,10 @@ export default function DailyPlannerPage() {
   useEffect(() => {
     if (activeTab === 'analysis') {
       loadAnalytics('me');
-    } else if (activeTab === 'team' && isManager) {
+    } else if (activeTab === 'team' && isSuperAdmin) {
       loadAnalytics('team');
     }
-  }, [activeTab, isManager, loadAnalytics]);
+  }, [activeTab, isSuperAdmin, loadAnalytics]);
 
   const handleAddTask = async (targetDate: string) => {
     if (!newTitle.trim()) {
@@ -551,7 +554,7 @@ export default function DailyPlannerPage() {
           <TrendingUp className="w-4 h-4 mr-1.5" />
           My Plan vs Actual
         </Button>
-        {isManager && (
+        {isSuperAdmin && (
           <Button
             variant={activeTab === 'team' ? 'default' : 'outline'}
             size="sm"
@@ -1590,6 +1593,54 @@ export default function DailyPlannerPage() {
                             <span className="font-medium">Blockers:</span> {r.blockers}
                           </p>
                         )}
+
+                        {(() => {
+                          const reportTasks =
+                            (r.tasks && r.tasks.length > 0)
+                              ? r.tasks
+                              : (analytics.recent_tasks || []).filter(
+                                  (t) => t.user_id === r.user_id && t.plan_date === r.report_date
+                                );
+                          if (reportTasks.length === 0) return null;
+                          return (
+                            <details className="rounded-md border bg-muted/20 px-2.5 py-2 text-xs">
+                              <summary className="cursor-pointer font-semibold text-foreground select-none">
+                                View Tasks ({reportTasks.length})
+                              </summary>
+                              <ul className="mt-2 space-y-1.5">
+                                {reportTasks.map((t) => (
+                                  <li
+                                    key={t.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded bg-background px-2 py-1 border"
+                                  >
+                                    <span className="font-medium text-foreground">
+                                      {t.title}
+                                      {t.category ? (
+                                        <span className="ml-1.5 text-[10px] text-muted-foreground">
+                                          [{t.category}]
+                                        </span>
+                                      ) : null}
+                                    </span>
+                                    <Badge
+                                      variant="outline"
+                                      className={
+                                        t.status === 'DONE'
+                                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px]'
+                                          : t.status === 'PARTIAL'
+                                          ? 'bg-amber-100 text-amber-800 border-amber-200 text-[10px]'
+                                          : t.status === 'NOT_DONE'
+                                          ? 'bg-rose-100 text-rose-800 border-rose-200 text-[10px]'
+                                          : 'text-[10px]'
+                                      }
+                                    >
+                                      {t.status}
+                                    </Badge>
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          );
+                        })()}
 
                         {activeTab === 'team' && (
                           <div className="pt-2 border-t flex flex-wrap items-center gap-2">

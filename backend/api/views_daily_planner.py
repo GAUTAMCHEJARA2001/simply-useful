@@ -817,6 +817,16 @@ def planner_analytics(request):
         'stops': [_serialize_route_stop(s) for s in stops_list],
     }
 
+    tasks_by_user_date = defaultdict(list)
+    for t in tasks_list:
+        tasks_by_user_date[(str(t.user_id), t.plan_date.isoformat())].append(_serialize_task(t))
+
+    serialized_reports = []
+    for r in reports_list[:60]:
+        rep = _serialize_report(r)
+        rep['tasks'] = tasks_by_user_date.get((rep['user_id'], rep['report_date']), [])
+        serialized_reports.append(rep)
+
     return send_success({
         'start_date': start_date.isoformat(),
         'end_date': end_date.isoformat(),
@@ -826,7 +836,7 @@ def planner_analytics(request):
         'red_flags': red_flags,
         'category_breakdown': sorted(cat_map.values(), key=lambda x: x['planned'], reverse=True),
         'miss_reasons': miss_reasons,
-        'reports': [_serialize_report(r) for r in reports_list[:60]],
+        'reports': serialized_reports,
         'recent_tasks': [_serialize_task(t) for t in tasks_list[:100]],
         'route_stops_summary': route_stops_summary,
     })

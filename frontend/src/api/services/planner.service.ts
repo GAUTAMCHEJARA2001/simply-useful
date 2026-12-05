@@ -101,6 +101,7 @@ export interface DailyWorkReport {
   reviewed_by_name?: string | null;
   reviewed_at?: string | null;
   updated_at: string | null;
+  tasks?: DailyPlanTask[];
 }
 
 export interface PlannerStats {
