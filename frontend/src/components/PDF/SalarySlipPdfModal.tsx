@@ -14,7 +14,8 @@ import {
   Layers, 
   Eye, 
   Users,
-  X 
+  X,
+  Landmark
 } from 'lucide-react';
 import { amountToWords } from './utils/amountToWords';
 import { useToast } from '@/hooks/use-toast';
