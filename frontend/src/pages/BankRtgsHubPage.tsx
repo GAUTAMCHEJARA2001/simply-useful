@@ -274,23 +274,26 @@ export default function BankRtgsHubPage() {
 
       await generateRTGSSlip(payload);
 
-      saveRtgsRecord({
-        date: payload.date || new Date().toISOString().slice(0, 10),
-        beneficiaryName: req.beneficiary_name,
-        category: req.payee_category === 'SALARY' ? 'EMPLOYEE' : (req.payee_category === 'SUPPLIER' ? 'SUPPLIER' : 'OTHER'),
-        bankName: payload.bankName,
-        accountNumber: payload.accountNumber,
-        ifscCode: payload.ifscCode,
-        branch: payload.beneficiaryBranch,
-        amount: Number(req.amount),
-        narration: payload.narration || req.narration,
-        chequeNumber: req.cheque_number || undefined,
-        source: 'APPROVAL_GATE',
-        companyAccount: payload.companyAccount,
-        companyBank: payload.companyBank,
-      });
-
-      setHistoryRecords(getRtgsHistory());
+      try {
+        saveRtgsRecord({
+          date: payload.date || new Date().toISOString().slice(0, 10),
+          beneficiaryName: req.beneficiary_name,
+          category: req.payee_category === 'SALARY' ? 'EMPLOYEE' : (req.payee_category === 'SUPPLIER' ? 'SUPPLIER' : 'OTHER'),
+          bankName: payload.bankName,
+          accountNumber: payload.accountNumber,
+          ifscCode: payload.ifscCode,
+          branch: payload.beneficiaryBranch,
+          amount: Number(req.amount),
+          narration: payload.narration || req.narration,
+          chequeNumber: req.cheque_number || undefined,
+          source: 'APPROVAL_GATE',
+          companyAccount: payload.companyAccount,
+          companyBank: payload.companyBank,
+        });
+        setHistoryRecords(getRtgsHistory());
+      } catch (storageErr) {
+        console.warn('Failed to archive RTGS record locally:', storageErr);
+      }
       toast.success(`🎉 Official Axis Bank RTGS PDF generated for ${req.beneficiary_name}!`);
     } catch (e: any) {
       toast.error(e.message || 'Failed to generate Axis Bank RTGS PDF.');
@@ -339,22 +342,25 @@ export default function BankRtgsHubPage() {
 
       await generateCombinedBulkRTGSPdf(items);
 
-      saveBulkRtgsRecords(items.map(it => ({
-        date: it.date || new Date().toISOString().slice(0, 10),
-        beneficiaryName: it.beneficiaryName,
-        category: 'OTHER',
-        bankName: it.bankName,
-        accountNumber: it.accountNumber,
-        ifscCode: it.ifscCode,
-        branch: it.beneficiaryBranch,
-        amount: it.amount,
-        narration: it.narration || '',
-        source: 'APPROVAL_BULK',
-        companyAccount: it.companyAccount,
-        companyBank: it.companyBank,
-      })));
-
-      setHistoryRecords(getRtgsHistory());
+      try {
+        saveBulkRtgsRecords(items.map(it => ({
+          date: it.date || new Date().toISOString().slice(0, 10),
+          beneficiaryName: it.beneficiaryName,
+          category: 'OTHER',
+          bankName: it.bankName,
+          accountNumber: it.accountNumber,
+          ifscCode: it.ifscCode,
+          branch: it.beneficiaryBranch,
+          amount: it.amount,
+          narration: it.narration || '',
+          source: 'APPROVAL_BULK',
+          companyAccount: it.companyAccount,
+          companyBank: it.companyBank,
+        })));
+        setHistoryRecords(getRtgsHistory());
+      } catch (storageErr) {
+        console.warn('Failed to archive bulk RTGS records locally:', storageErr);
+      }
       toast.success(`🎉 Downloaded combined multi-page Axis Bank RTGS PDF for ${items.length} approved payments!`);
     } catch (e: any) {
       toast.error(e.message || 'Failed to generate combined bulk PDF');

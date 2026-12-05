@@ -23,12 +23,48 @@ export interface RTGSData {
   bankTemplate?: string;
 }
 
+const sanitizeWinAnsi = (value: string): string => {
+  return value
+    .replace(/₹/g, 'Rs.')
+    .replace(/[–—]/g, '-')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+
+const fetchTemplateBytes = async (templateName: string): Promise<ArrayBuffer> => {
+  const candidates = [`/rtgs-templates/${templateName}`, '/rtgs-neft-request.pdf'];
+  let lastError = 'Unknown error';
+  for (const url of candidates) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        lastError = `${response.status} ${response.statusText}`;
+        continue;
+      }
+      const buf = await response.arrayBuffer();
+      const header = new TextDecoder('ascii').decode(buf.slice(0, 5));
+      if (header.startsWith('%PDF-')) {
+        return buf;
+      }
+      lastError = `Invalid PDF response from ${url}`;
+    } catch (err: any) {
+      lastError = err?.message || String(err);
+    }
+  }
+  throw new Error(`Failed to load RTGS template form: ${lastError}`);
+};
+
 const setTextFieldSafely = (form: any, fieldName: string, value: string | undefined | null) => {
   if (value === undefined || value === null || value === '') return;
   try {
     const field = form.getTextField(fieldName);
     if (field) {
-      let strVal = String(value);
+      let strVal = sanitizeWinAnsi(String(value));
+      if (!strVal) return;
       try {
         const maxLen = field.getMaxLength();
         if (maxLen !== undefined && maxLen > 0 && strVal.length > maxLen) {
@@ -49,7 +85,7 @@ const setTwoLineTextField = (
   value: string | undefined | null
 ) => {
   if (!value) return;
-  const strVal = String(value).trim();
+  const strVal = sanitizeWinAnsi(String(value));
   if (!strVal) return;
 
   let maxLen = 30;
@@ -94,19 +130,7 @@ const setCheckboxSafely = (form: any, fieldName: string) => {
 export const generateRTGSSlip = async (data: RTGSData) => {
   try {
     const templateName = data.bankTemplate || '02_AXIS_Real_RTGS_Fillable.pdf';
-    let url = `/rtgs-templates/${templateName}`;
-
-    let response = await fetch(url);
-    if (!response.ok) {
-      // Fallback to default request form
-      response = await fetch('/rtgs-neft-request.pdf');
-    }
-
-    if (!response.ok) {
-      throw new Error(`Failed to load RTGS template form: ${response.statusText}`);
-    }
-
-    const existingPdfBytes = await response.arrayBuffer();
+    const existingPdfBytes = await fetchTemplateBytes(templateName);
     const pdfDoc = await PDFDocument.load(existingPdfBytes, { ignoreEncryption: true });
     const form = pdfDoc.getForm();
 
@@ -191,16 +215,7 @@ export const generateCombinedBulkRTGSPdf = async (items: RTGSData[], filename?: 
 
   const mergedDoc = await PDFDocument.create();
   const templateName = items[0]?.bankTemplate || '02_AXIS_Real_RTGS_Fillable.pdf';
-  let url = `/rtgs-templates/${templateName}`;
-
-  let response = await fetch(url);
-  if (!response.ok) {
-    response = await fetch('/rtgs-neft-request.pdf');
-  }
-  if (!response.ok) {
-    throw new Error(`Failed to load RTGS template form: ${response.statusText}`);
-  }
-  const templateBytes = await response.arrayBuffer();
+  const templateBytes = await fetchTemplateBytes(templateName);
 
   for (const data of items) {
     const singleDoc = await PDFDocument.load(templateBytes, { ignoreEncryption: true });
