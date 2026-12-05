@@ -285,15 +285,23 @@ export const PurchaseOrdersTab: React.FC = () => {
                       const rate = it.rate || 0;
                       const tax = it.tax_percent || 0;
                       const total = it.line_total || it.lineTotal || (qty * rate * (1 + tax / 100));
+                      const unitLabel =
+                        it.unit_name ||
+                        it.unitName ||
+                        (typeof it.unit === 'string' ? it.unit : it.unit?.name) ||
+                        (typeof it.product === 'object' && it.product
+                          ? (typeof it.product.unit === 'string' ? it.product.unit : it.product.unit?.name)
+                          : '') ||
+                        'Bags';
                       return (
                         <tr key={it.id || idx} className="border-b border-border/40 hover:bg-muted/5 font-medium">
                           <td className="py-2.5 px-3 font-semibold text-foreground">
                             {it.product_name || it.productName || '—'}
                           </td>
-                          <td className="py-2.5 px-3 text-right">{Qty(qty)} Bags</td>
-                          <td className="py-2.5 px-3 text-right font-semibold">{Qty(received)} Bags</td>
-                          <td className={`py-2.5 px-3 text-right font-semibold ${pending > 0 ? 'text-blue-700' : 'text-muted-foreground'}`}>{Qty(pending)} Bags</td>
-                          <td className={`py-2.5 px-3 text-right font-semibold ${extra > 0 ? 'text-red-700' : 'text-muted-foreground'}`}>{Qty(extra)} Bags</td>
+                          <td className="py-2.5 px-3 text-right">{Qty(qty)} {unitLabel}</td>
+                          <td className="py-2.5 px-3 text-right font-semibold">{Qty(received)} {unitLabel}</td>
+                          <td className={`py-2.5 px-3 text-right font-semibold ${pending > 0 ? 'text-blue-700' : 'text-muted-foreground'}`}>{Qty(pending)} {unitLabel}</td>
+                          <td className={`py-2.5 px-3 text-right font-semibold ${extra > 0 ? 'text-red-700' : 'text-muted-foreground'}`}>{Qty(extra)} {unitLabel}</td>
                           <td className="py-2.5 px-3 text-right font-mono">{Currency(rate)}</td>
                           <td className="py-2.5 px-3 text-right font-mono text-muted-foreground">{tax}%</td>
                           <td className="py-2.5 px-3 text-right font-bold font-mono text-foreground">{Currency(total)}</td>
@@ -360,7 +368,14 @@ export const PurchaseOrdersTab: React.FC = () => {
                     product_id: it.product_id || it.productId || '',
                     product_name: it.product_name || it.productName || '—',
                     qty: it.quantity || it.qty || 0,
-                    unit: 'Bags',
+                    unit:
+                      it.unit_name ||
+                      it.unitName ||
+                      (typeof it.unit === 'string' ? it.unit : it.unit?.name) ||
+                      (typeof it.product === 'object' && it.product
+                        ? (typeof it.product.unit === 'string' ? it.product.unit : it.product.unit?.name)
+                        : '') ||
+                      'Bags',
                     rate: it.rate || 0,
                     tax_percent: it.tax_percent ?? it.taxPercent ?? it.gst ?? (typeof it.product === 'object' && it.product ? (it.product as any).gst : undefined) ?? 0,
                     total: it.line_total || it.lineTotal || (it.quantity * it.rate * (1 + (it.tax_percent ?? 0) / 100)),
