@@ -33,10 +33,12 @@ import {
   RotateCcw,
   Receipt,
   FileText,
-  Clock
+  Clock,
+  Trash2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import apiClient from '@/api/client';
 import { SalarySlipPdfModal } from '@/components/PDF/SalarySlipPdfModal';
 import { rtgsService } from '@/api/services/rtgs.service';
 import { Send } from 'lucide-react';
@@ -128,6 +130,38 @@ export const EmployeeLedgerTab: React.FC = () => {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Delete ledger entry with reason
+  const [deleteTarget, setDeleteTarget] = useState<any>(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleConfirmDeleteEntry = async () => {
+    if (!deleteTarget) return;
+    const reason = deleteReason.trim();
+    if (!reason) {
+      toast({ title: 'Reason Required', description: 'Please enter a reason for deleting this entry.', variant: 'destructive' });
+      return;
+    }
+    try {
+      setIsDeleting(true);
+      const res = await apiClient<any>(`/hr/ledger/entry/${deleteTarget.id}/delete`, {
+        method: 'POST',
+        data: { reason },
+      });
+      if (res?.success === false) {
+        throw new Error(res?.message || 'Failed to delete ledger entry');
+      }
+      toast({ title: 'Entry Deleted', description: `Removed "${deleteTarget.description}" from active ledger.` });
+      setDeleteTarget(null);
+      setDeleteReason('');
+      refetchLedger();
+    } catch (err: any) {
+      toast({ title: 'Delete Failed', description: err?.message || 'Could not delete ledger entry.', variant: 'destructive' });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // Table filters
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'ADVANCE' | 'SALARY' | 'PAYMENT' | 'ADJUSTMENT'>('ALL');
@@ -762,18 +796,19 @@ export const EmployeeLedgerTab: React.FC = () => {
                     <th className="py-3 px-4 text-right text-red-600 dark:text-red-400">Debit (-)</th>
                     <th className="py-3 px-4 text-right text-emerald-600 dark:text-emerald-400">Credit (+)</th>
                     <th className="py-3 px-4 text-right">Balance</th>
+                    <th className="py-3 px-4 text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
                   {ledgerLoading ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-8 text-muted-foreground">
+                      <td colSpan={7} className="text-center py-8 text-muted-foreground">
                         Loading transaction ledger...
                       </td>
                     </tr>
                   ) : filteredLedger.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-8 text-muted-foreground">
+                      <td colSpan={7} className="text-center py-8 text-muted-foreground">
                         No transactions found for this employee.
                       </td>
                     </tr>
@@ -844,12 +879,86 @@ export const EmployeeLedgerTab: React.FC = () => {
                         <td className="py-3 px-4 text-right font-bold text-foreground whitespace-nowrap">
                           {Currency(tx.balance)}
                         </td>
+                        <td className="py-3 px-4 text-center whitespace-nowrap">
+                          {!String(tx.id).startsWith('att_') ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteTarget(tx);
+                                setDeleteReason('');
+                              }}
+                              className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                              title="Delete entry with reason"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground" title="Managed in Daily Attendance">—</span>
+                          )}
+                        </td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
             </div>
+
+            {/* Deleted Ledger Entries Audit Section */}
+            {ledgerData?.deleted_entries && ledgerData.deleted_entries.length > 0 && (
+              <details className="border border-rose-200 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/10 rounded-lg p-3">
+                <summary className="cursor-pointer text-xs font-bold text-rose-700 dark:text-rose-400 flex items-center gap-2 select-none">
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Deleted Ledger Entries ({ledgerData.deleted_entries.length})
+                </summary>
+                <div className="mt-3 overflow-x-auto border border-rose-200/70 dark:border-rose-900/40 rounded-md bg-background">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-muted/60 text-muted-foreground uppercase text-[10px] border-b">
+                      <tr>
+                        <th className="py-2 px-3">Date</th>
+                        <th className="py-2 px-3">Type</th>
+                        <th className="py-2 px-3">Particulars</th>
+                        <th className="py-2 px-3 text-right">Amount</th>
+                        <th className="py-2 px-3">Deletion Reason</th>
+                        <th className="py-2 px-3">Deleted By</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/50">
+                      {ledgerData.deleted_entries.map((d: any) => (
+                        <tr key={d.id} className="text-muted-foreground">
+                          <td className="py-2 px-3 font-mono whitespace-nowrap">{d.date}</td>
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            <Badge variant="outline" className="text-[10px] line-through">{d.type}</Badge>
+                          </td>
+                          <td className="py-2 px-3">
+                            <div className="line-through text-foreground/70">{d.description}</div>
+                            {d.payment_reference && (
+                              <div className="text-[10px]">Ref: {d.payment_reference}</div>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono whitespace-nowrap">
+                            {Currency(Math.abs(d.amount))} {d.amount < 0 ? '(Dr)' : '(Cr)'}
+                          </td>
+                          <td className="py-2 px-3 font-medium text-rose-700 dark:text-rose-400">
+                            {d.delete_reason || '—'}
+                          </td>
+                          <td className="py-2 px-3 whitespace-nowrap text-[11px]">
+                            <div>{d.deleted_by || 'Admin'}</div>
+                            {d.deleted_at && (
+                              <div className="text-[10px] text-muted-foreground">
+                                {new Date(d.deleted_at).toLocaleString('en-IN')}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
           </div>
         </>
       )}
@@ -1242,6 +1351,55 @@ export const EmployeeLedgerTab: React.FC = () => {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Ledger Entry Modal */}
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open && !isDeleting) { setDeleteTarget(null); setDeleteReason(''); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base flex items-center gap-2 text-rose-600">
+              <Trash2 className="w-4 h-4" />
+              Delete Ledger Entry
+            </DialogTitle>
+          </DialogHeader>
+          {deleteTarget && (
+            <div className="space-y-3 text-xs">
+              <div className="rounded-lg border bg-muted/30 p-3 space-y-1">
+                <div className="font-semibold text-foreground">{deleteTarget.description}</div>
+                <div className="text-muted-foreground">
+                  {deleteTarget.date} · {deleteTarget.type} · {Currency(Math.abs(deleteTarget.amount))} {deleteTarget.amount < 0 ? '(Debit)' : '(Credit)'}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ledger-delete-reason">Reason for deletion *</Label>
+                <Input
+                  id="ledger-delete-reason"
+                  placeholder="e.g. Duplicate entry already recorded via RTGS"
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isDeleting}
+              onClick={() => { setDeleteTarget(null); setDeleteReason(''); }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isDeleting || !deleteReason.trim()}
+              onClick={handleConfirmDeleteEntry}
+            >
+              {isDeleting ? 'Deleting...' : 'Confirm Delete'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

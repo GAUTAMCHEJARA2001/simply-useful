@@ -364,6 +364,10 @@ class EmployeeLedger(models.Model):
     reference_id = models.IntegerField(null=True, blank=True) # E.g. SalarySlip ID or Advance ID
     payment_mode = models.CharField(max_length=50, null=True, blank=True)
     payment_reference = models.CharField(max_length=100, null=True, blank=True)
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.CharField(max_length=150, null=True, blank=True)
+    delete_reason = models.CharField(max_length=255, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 

@@ -105,7 +105,7 @@ router.register('rtgs/requests', RtgsPaymentRequestViewSet, basename='rtgs-reque
 
 from api.views_hr import (
     hr_employees, hr_employees_detail, hr_employee_toggle_active,
-    hr_attendance, hr_generate_payroll, hr_finalize_payroll, hr_mark_slip_paid, hr_employee_ledger, hr_ledger_payment, hr_employee_change_status,
+    hr_attendance, hr_generate_payroll, hr_finalize_payroll, hr_mark_slip_paid, hr_employee_ledger, hr_ledger_payment, hr_ledger_delete, hr_employee_change_status,
     hr_loans, hr_loan_set_off, hr_salary_slips,
     hr_departments, hr_departments_detail,
     hr_designations, hr_designations_detail,
@@ -205,8 +205,9 @@ urlpatterns = [
     path('hr/payroll/generate', hr_generate_payroll, name='hr-payroll-generate'),
     path('hr/payroll/finalize', hr_finalize_payroll, name='hr-payroll-finalize'),
     path('hr/payroll/mark-paid', hr_mark_slip_paid, name='hr-payroll-mark-paid'),
-    path('hr/ledger/<str:labour_id>', hr_employee_ledger, name='hr-employee-ledger'),
+    path('hr/ledger/entry/<str:entry_id>/delete', hr_ledger_delete, name='hr-ledger-delete'),
     path('hr/ledger/payment', hr_ledger_payment, name='hr-ledger-payment'),
+    path('hr/ledger/<str:labour_id>', hr_employee_ledger, name='hr-employee-ledger'),
     path('hr/loans', hr_loans, name='hr-loans'),
     path('hr/loans/set-off', hr_loan_set_off, name='hr-loan-set-off'),
     path('hr/salary-slips', hr_salary_slips, name='hr-salary-slips'),

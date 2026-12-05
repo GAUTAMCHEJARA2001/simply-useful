@@ -990,8 +990,25 @@ def hr_employee_ledger(request, labour_id):
         except Exception as e:
             print(f"[RTGS Auto-Sync Warning] {e}")
 
-    # 1. Manual and system EmployeeLedger entries
-    ledger = list(EmployeeLedger.objects.filter(labourid_id=labour_id).order_by('date', 'created_at'))
+    # 1. Manual and system EmployeeLedger entries (exclude soft-deleted)
+    ledger = list(EmployeeLedger.objects.filter(labourid_id=labour_id, is_deleted=False).order_by('date', 'created_at'))
+    deleted_qs = EmployeeLedger.objects.filter(labourid_id=labour_id, is_deleted=True).order_by('-deleted_at', '-created_at')
+    deleted_entries = [
+        {
+            'id': d.id,
+            'date': d.date.strftime('%Y-%m-%d') if hasattr(d.date, 'strftime') else str(d.date),
+            'type': d.transaction_type,
+            'description': d.description,
+            'amount': d.amount,
+            'reference_id': d.reference_id,
+            'payment_mode': d.payment_mode or '',
+            'payment_reference': d.payment_reference or '',
+            'delete_reason': d.delete_reason or '',
+            'deleted_by': d.deleted_by or '',
+            'deleted_at': d.deleted_at.isoformat() if d.deleted_at else None,
+        }
+        for d in deleted_qs
+    ]
     
     # 2. Daily Attendance advances
     attendance_advances = list(DailyAttendance.objects.filter(labourid_id=labour_id, daily_advance__gt=0).order_by('date'))
@@ -1091,8 +1108,42 @@ def hr_employee_ledger(request, labour_id):
     return send_success({
         'ledger': data,
         'current_balance': balance,
-        'pending_rtgs': pending_rtgs
+        'pending_rtgs': pending_rtgs,
+        'deleted_entries': deleted_entries,
     }, 'Ledger fetched')
+
+
+@api_view(['POST', 'DELETE'])
+def hr_ledger_delete(request, entry_id):
+    if str(entry_id).startswith('att_'):
+        return send_error('Daily attendance advances must be edited from Daily Attendance.', 400)
+
+    entry = EmployeeLedger.objects.filter(id=entry_id).first()
+    if not entry:
+        return send_error('Ledger entry not found.', 404)
+    if entry.is_deleted:
+        return send_error('Ledger entry is already deleted.', 400)
+
+    reason = str(request.data.get('reason') or '').strip() if hasattr(request, 'data') and isinstance(request.data, dict) else ''
+    if not reason:
+        return send_error('Please provide a reason for deleting this ledger entry.', 400)
+
+    user = getattr(request, 'user', None)
+    deleted_by = (getattr(user, 'name', None) or getattr(user, 'email', None) or 'Admin') if user else 'Admin'
+
+    entry.is_deleted = True
+    entry.deleted_at = timezone.now()
+    entry.deleted_by = str(deleted_by)[:150]
+    entry.delete_reason = reason[:255]
+    entry.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by', 'delete_reason'])
+
+    return send_success({
+        'id': entry.id,
+        'is_deleted': True,
+        'delete_reason': entry.delete_reason,
+        'deleted_by': entry.deleted_by,
+        'deleted_at': entry.deleted_at.isoformat() if entry.deleted_at else None,
+    }, 'Ledger entry deleted successfully')
 
 @api_view(['POST'])
 def hr_ledger_payment(request):
