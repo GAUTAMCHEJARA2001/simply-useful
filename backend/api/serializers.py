@@ -1317,6 +1317,8 @@ class PurchaseorderitemSerializer(serializers.ModelSerializer):
     tax_percent = serializers.FloatField(required=False)
     
     product = ProductSerializer(source='productid', read_only=True)
+    unit_name = serializers.SerializerMethodField()
+    unitName = serializers.SerializerMethodField()
     receivedQuantity = serializers.SerializerMethodField()
     received_quantity = serializers.SerializerMethodField()
     pendingQuantity = serializers.SerializerMethodField()
@@ -1331,9 +1333,21 @@ class PurchaseorderitemSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'purchaseOrderId', 'productId', 'product_id', 'productName', 'product_name',
             'quantity', 'rate', 'tax_percent', 'lineTotal', 'line_total', 'remark', 'product',
+            'unit_name', 'unitName',
             'receivedQuantity', 'received_quantity', 'pendingQuantity', 'pending_quantity',
             'extraReceivedQuantity', 'extra_received_quantity', 'receiptStatus', 'receipt_status'
         ]
+
+    def get_unit_name(self, obj):
+        try:
+            if obj.productid and obj.productid.unitid:
+                return obj.productid.unitid.name
+        except Exception:
+            pass
+        return None
+
+    def get_unitName(self, obj):
+        return self.get_unit_name(obj)
 
     def _received_quantity(self, obj):
         linked_purchase_ids = Purchase.objects.filter(purchaseorderid_id=obj.purchaseorderid_id).values_list('id', flat=True)

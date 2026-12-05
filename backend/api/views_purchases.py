@@ -412,7 +412,7 @@ def transaction_purchase_orders(request):
         assigned_wh_ids = []
         if has_wh_assignments and request.user.role == 'INVENTORY':
             assigned_wh_ids = list(Userwarehouseaccess.objects.filter(userid_id=user_id).values_list('warehouseid_id', flat=True))
-        all_orders = list(Purchaseorder.objects.prefetch_related('purchaseorderitem_set'))
+        all_orders = list(Purchaseorder.objects.prefetch_related('purchaseorderitem_set__productid__unitid'))
         all_orders_serialized = PurchaseorderSerializer(all_orders, many=True, context={'skip_stock': True}).data
         return send_success(all_orders_serialized, 'Purchase orders fetched')
     elif request.method == 'POST':
