@@ -18,7 +18,6 @@ export const PublicLandingPage: React.FC = () => {
 
   // Active Sandbox Simulator Tab
   const [activeSandboxTab, setActiveSandboxTab] = useState<'order' | 'field' | 'inventory' | 'hr'>('order');
-  const [previewModal, setPreviewModal] = useState<{ src: string; title: string; subtitle: string } | null>(null);
 
   // ── 1. ORDER ESTIMATOR SANDBOX STATE ──
   const [demoProduct, setDemoProduct] = useState<'admixture' | 'waterproofing' | 'tile_mortar'>('admixture');
@@ -153,9 +152,6 @@ export const PublicLandingPage: React.FC = () => {
               <Zap className="w-3.5 h-3.5 text-blue-600" /> Interactive Sandbox
             </a>
             <a href="#modules" className="hover:text-slate-900 transition-colors">Core Modules</a>
-            <a href="#previews" className="hover:text-slate-900 transition-colors flex items-center gap-1">
-              <Laptop className="w-3.5 h-3.5 text-slate-500" /> Windows &amp; Android
-            </a>
             <a href="#security" className="hover:text-slate-900 transition-colors">Multi-Tenant Isolation</a>
           </nav>
 
@@ -865,152 +861,6 @@ export const PublicLandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* ── WINDOWS DESKTOP & ANDROID APP PREVIEWS ── */}
-      <section id="previews" className="py-16 px-4 sm:px-8 border-b border-slate-200/70 bg-slate-50/50">
-        <div className="max-w-7xl mx-auto space-y-10">
-
-          <div className="text-center max-w-2xl mx-auto space-y-2">
-            <span className="text-blue-600 font-mono text-xs font-bold uppercase tracking-wider">
-              Cross-Platform Workspace
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              Inside Simply Useful: Windows Desktop &amp; Android
-            </h2>
-            <p className="text-sm text-slate-600">
-              Preview the Login Desk, Director Command Center, Operations &amp; RTGS Hub on Windows, plus the mobile Field App on Android. Click any screen to enlarge.
-            </p>
-          </div>
-
-          {/* 3 Windows Desktop Real App Previews */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {[
-              {
-                src: '/previews/real-desktop-login.png',
-                badge: 'Windows · Login Desk',
-                title: 'Operator Portal Sign In',
-                subtitle: 'Real role-based login desk with PostgreSQL tenant schema isolation & TLS 1.3.',
-              },
-              {
-                src: '/previews/real-rtgs-hub.jpg',
-                badge: 'Windows · Bank RTGS Hub',
-                title: 'Axis Bank RTGS & UTR Tracking',
-                subtitle: 'Real approval queue, UTR numbers, supplier & salary payouts, and fillable RTGS PDFs.',
-              },
-              {
-                src: '/previews/real-purchase-order.png',
-                badge: 'Windows · Purchase Orders',
-                title: 'Purchase Orders & Stock Receipts',
-                subtitle: 'Real PO modal tracking ordered, received, pending, GST, and printable PO PDFs.',
-              },
-            ].map((item) => (
-              <div
-                key={item.src}
-                onClick={() => setPreviewModal({ src: item.src, title: item.title, subtitle: item.subtitle })}
-                className="group bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-lg transition-all cursor-pointer flex flex-col"
-              >
-                <div className="bg-slate-100 border-b border-slate-200 px-3 py-2 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                  </div>
-                  <span className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
-                    <Laptop className="w-3 h-3 text-blue-600" /> {item.badge}
-                  </span>
-                </div>
-                <div className="aspect-[16/10] bg-slate-100 overflow-hidden">
-                  <img
-                    src={item.src}
-                    alt={item.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
-                  />
-                </div>
-                <div className="p-4 space-y-1">
-                  <h3 className="font-bold text-sm text-slate-900">{item.title}</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">{item.subtitle}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* HR Ledger + Android Mobile Real Showcase */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            {/* Real Employee Ledger Card */}
-            <div
-              onClick={() =>
-                setPreviewModal({
-                  src: '/previews/real-employee-ledger.png',
-                  title: 'HR & Employee Transaction Ledger',
-                  subtitle: 'Real employee ledger tracking salary credits, RTGS transfers, advances, and running balance.',
-                })
-              }
-              className="lg:col-span-7 group bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-lg transition-all cursor-pointer flex flex-col"
-            >
-              <div className="bg-slate-100 border-b border-slate-200 px-3 py-2 flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                </div>
-                <span className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
-                  <Laptop className="w-3 h-3 text-blue-600" /> Windows · HR Payroll &amp; Ledger
-                </span>
-              </div>
-              <div className="bg-slate-50 p-3 flex-1 flex items-center justify-center overflow-hidden">
-                <img
-                  src="/previews/real-employee-ledger.png"
-                  alt="Real Employee Transaction Ledger Screenshot"
-                  loading="lazy"
-                  className="w-full h-60 sm:h-64 object-contain rounded-lg group-hover:scale-[1.01] transition-transform duration-300"
-                />
-              </div>
-              <div className="p-4 border-t border-slate-100 space-y-1">
-                <h3 className="font-bold text-sm text-slate-900">Employee Transaction Ledger &amp; Payslips</h3>
-                <p className="text-xs text-slate-600">
-                  Real salary credits, RTGS UTR payouts, attendance advances, and live running employee balances.
-                </p>
-              </div>
-            </div>
-
-            {/* Real Android Mobile Card */}
-            <div
-              onClick={() =>
-                setPreviewModal({
-                  src: '/previews/real-android-login.png',
-                  title: 'Android Mobile PWA — Operator Sign In & Field App',
-                  subtitle: 'Real mobile responsive interface installable directly on Android Chrome.',
-                })
-              }
-              className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between gap-4"
-            >
-              <div className="space-y-2">
-                <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 py-1 rounded-full text-xs font-semibold">
-                  <Smartphone className="w-3.5 h-3.5" />
-                  Android Mobile &amp; PWA Ready
-                </div>
-                <h3 className="text-lg font-extrabold text-slate-900">
-                  Field &amp; Staff Access on Android
-                </h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Install directly from Chrome on Android for GPS dealer check-ins, Daily Planner tasks, orders, and salary slips.
-                </p>
-              </div>
-              <div className="mx-auto w-56 rounded-2xl border-4 border-slate-800 bg-slate-900 overflow-hidden shadow-md">
-                <img
-                  src="/previews/real-android-login.png"
-                  alt="Real Android Mobile Screen"
-                  loading="lazy"
-                  className="w-full h-64 object-cover object-top"
-                />
-              </div>
-              <p className="text-[11px] text-center text-slate-500">Click Android preview to enlarge</p>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
       {/* ── SECURITY & MULTI-TENANT ARCHITECTURE ── */}
       <section id="security" className="py-16 px-4 sm:px-8 border-b border-slate-200/70 bg-slate-50/40">
         <div className="max-w-4xl mx-auto space-y-8">
@@ -1078,41 +928,6 @@ export const PublicLandingPage: React.FC = () => {
           </div>
         </div>
       </section>
-
-      {/* ── PREVIEW LIGHTBOX MODAL ── */}
-      {previewModal && (
-        <div
-          onClick={() => setPreviewModal(null)}
-          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl max-w-5xl w-full overflow-hidden shadow-2xl border border-slate-200"
-          >
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <h4 className="font-bold text-sm text-slate-900">{previewModal.title}</h4>
-                <p className="text-xs text-slate-500">{previewModal.subtitle}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewModal(null)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-                aria-label="Close preview"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="bg-slate-100 max-h-[80vh] overflow-auto flex items-center justify-center p-2">
-              <img
-                src={previewModal.src}
-                alt={previewModal.title}
-                className="max-h-[76vh] w-auto rounded-lg object-contain"
-              />
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ── MINIMALIST LIGHT FOOTER ── */}
       <footer className="bg-slate-50 py-8 px-4 sm:px-8 text-xs text-slate-500">
