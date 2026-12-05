@@ -1593,6 +1593,11 @@ export default function DailyPlannerPage() {
                             <span className="font-medium">Blockers:</span> {r.blockers}
                           </p>
                         )}
+                        {r.tomorrow_focus && (
+                          <p className="text-xs text-blue-700">
+                            <span className="font-medium">Tomorrow&apos;s Focus:</span> {r.tomorrow_focus}
+                          </p>
+                        )}
 
                         {(() => {
                           const reportTasks =
@@ -1603,38 +1608,75 @@ export default function DailyPlannerPage() {
                                 );
                           if (reportTasks.length === 0) return null;
                           return (
-                            <details className="rounded-md border bg-muted/20 px-2.5 py-2 text-xs">
+                            <details open className="rounded-md border bg-muted/20 px-3 py-2 text-xs">
                               <summary className="cursor-pointer font-semibold text-foreground select-none">
-                                View Tasks ({reportTasks.length})
+                                Planned vs Completed Tasks ({reportTasks.length})
                               </summary>
-                              <ul className="mt-2 space-y-1.5">
+                              <ul className="mt-2 space-y-2">
                                 {reportTasks.map((t) => (
                                   <li
                                     key={t.id}
-                                    className="flex flex-wrap items-center justify-between gap-2 rounded bg-background px-2 py-1 border"
+                                    className="rounded bg-background px-2.5 py-2 border space-y-1"
                                   >
-                                    <span className="font-medium text-foreground">
-                                      {t.title}
-                                      {t.category ? (
-                                        <span className="ml-1.5 text-[10px] text-muted-foreground">
-                                          [{t.category}]
-                                        </span>
-                                      ) : null}
-                                    </span>
-                                    <Badge
-                                      variant="outline"
-                                      className={
-                                        t.status === 'DONE'
-                                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px]'
-                                          : t.status === 'PARTIAL'
-                                          ? 'bg-amber-100 text-amber-800 border-amber-200 text-[10px]'
-                                          : t.status === 'NOT_DONE'
-                                          ? 'bg-rose-100 text-rose-800 border-rose-200 text-[10px]'
-                                          : 'text-[10px]'
-                                      }
-                                    >
-                                      {t.status}
-                                    </Badge>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="font-semibold text-foreground">
+                                        {t.title}
+                                        {t.category ? (
+                                          <span className="ml-1.5 text-[10px] font-normal text-muted-foreground">
+                                            [{t.category}]
+                                          </span>
+                                        ) : null}
+                                        {t.priority ? (
+                                          <span className="ml-1.5 text-[10px] font-normal text-muted-foreground">
+                                            · {t.priority}
+                                          </span>
+                                        ) : null}
+                                        {t.planned_hours > 0 ? (
+                                          <span className="ml-1.5 text-[10px] font-normal text-muted-foreground">
+                                            · Est: {t.planned_hours}h
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                      <Badge
+                                        variant="outline"
+                                        className={
+                                          t.status === 'COMPLETED'
+                                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px]'
+                                            : t.status === 'PARTIAL'
+                                            ? 'bg-amber-100 text-amber-800 border-amber-200 text-[10px]'
+                                            : t.status === 'NOT_DONE'
+                                            ? 'bg-rose-100 text-rose-800 border-rose-200 text-[10px]'
+                                            : t.status === 'IN_PROGRESS'
+                                            ? 'bg-blue-100 text-blue-800 border-blue-200 text-[10px]'
+                                            : 'text-[10px]'
+                                        }
+                                      >
+                                        {t.status}
+                                      </Badge>
+                                    </div>
+                                    {t.description && (
+                                      <p className="text-[11px] text-muted-foreground">
+                                        <span className="font-medium text-foreground/80">Plan Details:</span> {t.description}
+                                      </p>
+                                    )}
+                                    {(t.actual_outcome || t.actual_hours > 0) && (
+                                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                                        <span className="font-medium">Completed / Note:</span>{' '}
+                                        {t.actual_outcome || 'Logged'}
+                                        {t.actual_hours > 0 ? ` (${t.actual_hours}h)` : ''}
+                                      </p>
+                                    )}
+                                    {(t.miss_reason || t.miss_tag) && (
+                                      <p className="text-[11px] text-rose-700 dark:text-rose-400">
+                                        <span className="font-medium">Reason:</span>{' '}
+                                        {[t.miss_tag, t.miss_reason].filter(Boolean).join(' — ')}
+                                      </p>
+                                    )}
+                                    {t.assigned_by_name && (
+                                      <p className="text-[10px] text-muted-foreground">
+                                        Assigned by: {t.assigned_by_name}
+                                      </p>
+                                    )}
                                   </li>
                                 ))}
                               </ul>
