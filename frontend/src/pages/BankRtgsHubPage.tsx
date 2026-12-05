@@ -1282,7 +1282,7 @@ export default function BankRtgsHubPage() {
                                 </>
                               )}
 
-                              {/* Download PDF button (Locked if pending!) */}
+                              {/* Download PDF button (Locked if pending; hidden once Paid/UTR entered or Rejected) */}
                               {isPending ? (
                                 <Button
                                   size="sm"
@@ -1293,7 +1293,7 @@ export default function BankRtgsHubPage() {
                                 >
                                   <Lock className="w-3 h-3 text-slate-400" /> PDF Locked
                                 </Button>
-                              ) : (
+                              ) : (isApproved && !req.utr_number) ? (
                                 <Button
                                   size="sm"
                                   onClick={() => handleDownloadRequestPdf(req)}
@@ -1302,7 +1302,7 @@ export default function BankRtgsHubPage() {
                                 >
                                   <Download className="w-3 h-3" /> RTGS PDF
                                 </Button>
-                              )}
+                              ) : null}
 
                               {/* Mark Paid / UTR */}
                               {isApproved && (
