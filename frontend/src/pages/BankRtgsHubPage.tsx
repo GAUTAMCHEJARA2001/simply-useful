@@ -452,8 +452,8 @@ export default function BankRtgsHubPage() {
       const cached = savedPayees[`supp_${s.id}`] || {};
       list.push({
         id: `supp_${s.id}`,
-        name: (s.name || '').toUpperCase(),
-        category: 'SUPPLIER',
+        name: (cached.name || s.name || '').toUpperCase(),
+        category: (cached.category as any) || 'SUPPLIER',
         bankName: (cached.bankName || '').toUpperCase(),
         accountNumber: cached.accountNumber || '',
         ifscCode: (cached.ifscCode || '').toUpperCase(),
@@ -467,8 +467,8 @@ export default function BankRtgsHubPage() {
       const cached = savedPayees[`emp_${e.id}`] || {};
       list.push({
         id: `emp_${e.id}`,
-        name: (e.name || '').toUpperCase(),
-        category: 'EMPLOYEE',
+        name: (cached.name || e.name || '').toUpperCase(),
+        category: (cached.category as any) || 'EMPLOYEE',
         bankName: (cached.bankName || e.bank_name || '').toUpperCase(),
         accountNumber: cached.accountNumber || e.bank_account_number || '',
         ifscCode: (cached.ifscCode || e.bank_ifsc || '').toUpperCase(),
@@ -482,7 +482,7 @@ export default function BankRtgsHubPage() {
         list.push({
           id: key,
           name: val.name.toUpperCase(),
-          category: 'OTHER',
+          category: (val.category as any) || 'OTHER',
           bankName: (val.bankName || '').toUpperCase(),
           accountNumber: val.accountNumber || '',
           ifscCode: (val.ifscCode || '').toUpperCase(),
@@ -754,28 +754,42 @@ export default function BankRtgsHubPage() {
     }
 
     const id = editForm.id || `custom_${Date.now()}`;
+    const entry = {
+      name: editForm.name.trim().toUpperCase(),
+      category: editForm.category || 'OTHER',
+      bankName: (editForm.bankName || '').trim().toUpperCase(),
+      accountNumber: editForm.accountNumber.trim(),
+      ifscCode: editForm.ifscCode.trim().toUpperCase(),
+      branch: (editForm.branch || 'NAVSARI').trim().toUpperCase(),
+    };
     const updated = {
       ...savedPayees,
-      [id]: {
-        name: editForm.name.trim().toUpperCase(),
-        category: editForm.category || 'OTHER',
-        bankName: (editForm.bankName || '').trim().toUpperCase(),
-        accountNumber: editForm.accountNumber.trim(),
-        ifscCode: editForm.ifscCode.trim().toUpperCase(),
-        branch: (editForm.branch || 'NAVSARI').trim().toUpperCase(),
-      }
+      [id]: entry,
     };
 
     setSavedPayees(updated);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      toast.success(`💾 Bank details saved for ${editForm.name}!`);
+      toast.success(`💾 Bank details saved for ${entry.name}!`);
     } catch {
       toast.error('Failed to save to local cache.');
     }
 
+    if (id.startsWith('emp_')) {
+      const empId = id.replace('emp_', '');
+      apiClient(`/hr/employees/${empId}`, {
+        method: 'PUT',
+        data: {
+          bank_name: entry.bankName,
+          bank_account_number: entry.accountNumber,
+          bank_ifsc: entry.ifscCode,
+          bank_branch: entry.branch,
+        },
+      }).catch(() => {});
+    }
+
     if (selectedPayee && selectedPayee.id === id) {
-      setSelectedPayee(prev => prev ? ({ ...prev, ...updated[id] } as RtgsPayee) : null);
+      setSelectedPayee(prev => prev ? ({ ...prev, ...entry } as RtgsPayee) : null);
     }
 
     setEditModalOpen(false);
