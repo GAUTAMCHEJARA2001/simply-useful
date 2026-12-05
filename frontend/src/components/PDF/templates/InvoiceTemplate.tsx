@@ -30,10 +30,11 @@ export const InvoiceTemplate: React.FC<InvoiceTemplateProps> = React.memo(({
 
   // Column definitions for the Invoice items table
   const columns: PDFColumnDef<any>[] = [
-    { key: 'serialNo', title: 'Sr No', width: '8%', align: 'center' },
-    { key: 'productCode', title: 'SKU / Code', width: '15%', align: 'left' },
-    { key: 'productName', title: 'Item Description', width: '37%', align: 'left' },
+    { key: 'serialNo', title: 'Sr No', width: '7%', align: 'center' },
+    { key: 'productCode', title: 'SKU / Code', width: '14%', align: 'left' },
+    { key: 'productName', title: 'Item Description', width: '31%', align: 'left' },
     { key: 'qty', title: 'Qty', width: '10%', align: 'center', formatter: (val) => Number(val).toLocaleString() },
+    { key: 'unit', title: 'Unit', width: '8%', align: 'center', formatter: (val) => val || 'Bags' },
     { key: 'rate', title: 'Rate', width: '13%', align: 'right', formatter: (val) => formatRupees(val) },
     { key: 'total', title: 'Total', width: '17%', align: 'right', formatter: (val) => formatRupees(val) }
   ];

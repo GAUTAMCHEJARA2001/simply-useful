@@ -133,7 +133,14 @@ export const adaptOrderToPrintable = (
       productCode: getProductCode(i),
       hsnSac: '2523', // Standard cement HSN SAC code
       qty,
-      unit: i.unit || 'Bags',
+      unit:
+        i.unit_name ||
+        i.unitName ||
+        (typeof i.unit === 'string' ? i.unit : i.unit?.name) ||
+        (i.product && typeof i.product === 'object'
+          ? (typeof i.product.unit === 'string' ? i.product.unit : (i.product as any).unit?.name)
+          : '') ||
+        'Bags',
       rate,
       discountPercent,
       discountAmount: gstMath.discountAmount,
