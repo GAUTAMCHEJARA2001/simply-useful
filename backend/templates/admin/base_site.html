@@ -242,6 +242,33 @@
     -webkit-overflow-scrolling: touch;
   }
 
+  /* Fix Django Admin Calendar / Clock Popups clipped by .module table padding & overflow:hidden */
+  .calendarbox, .clockbox {
+    width: auto !important;
+    min-width: 260px !important;
+    max-width: none !important;
+    overflow: visible !important;
+    z-index: 9999 !important;
+  }
+
+  .calendarbox table {
+    width: 100% !important;
+  }
+
+  .calendarbox table td,
+  .calendarbox table th,
+  .clockbox table td,
+  .clockbox table th {
+    padding: 6px 8px !important;
+    text-align: center !important;
+    font-size: 12px !important;
+  }
+
+  .calendarbox .calendar caption {
+    padding: 8px 34px !important;
+    white-space: nowrap !important;
+  }
+
   /* Sidebar Filters */
   #changelist-filter {
     background: var(--su-surface) !important;
