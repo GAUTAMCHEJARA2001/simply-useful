@@ -945,6 +945,14 @@ export const PublicLandingPage: React.FC = () => {
             <a href="#sandbox" className="hover:text-slate-900 transition-colors">Feature Sandbox</a>
             <a href="#modules" className="hover:text-slate-900 transition-colors">Modules</a>
             <Link to="/login" className="hover:text-slate-900 transition-colors font-semibold text-blue-600">Portal Login</Link>
+            <a
+              href="https://api.simply-useful.run.place/admin/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-[11px] font-medium transition-colors"
+            >
+              Backend Login
+            </a>
           </div>
         </div>
       </footer>
