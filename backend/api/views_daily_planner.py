@@ -2,6 +2,7 @@
 Daily Planner, Next-Day To-Do, Recurring Checklists, Manager Review & Owner Evaluation Views.
 """
 import datetime
+from collections import defaultdict
 from zoneinfo import ZoneInfo
 from django.db.models import Sum, Q
 from django.utils import timezone
