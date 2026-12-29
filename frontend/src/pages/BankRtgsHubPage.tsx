@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Modal } from '@/components/Modal';
 import { useSettings } from '@/hooks/inventory/useMasters';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFinancialYear } from '@/contexts/FinancialYearContext';
 import { generateRTGSSlip, generateCombinedBulkRTGSPdf, RTGSData } from '@/utils/pdfGenerator';
 import { 
   saveRtgsRecord, saveBulkRtgsRecords, getRtgsHistory, 
@@ -65,13 +66,13 @@ export default function BankRtgsHubPage() {
   // SuperAdmin / Director check for Maker-Checker workflow (strictly SuperAdmin/Director only, NOT standard Admin)
   const isSuperAdminOrDirector = useMemo(() => {
     const role = (user?.role || '').toUpperCase();
-    return ['SUPERADMIN', 'SUPER_ADMIN', 'DIRECTOR'].includes(role) || user?.is_superuser === true;
+    return ['SUPERADMIN', 'SUPER_ADMIN', 'DIRECTOR'].includes(role) || (user as any)?.is_superuser === true;
   }, [user]);
 
   // Top level View: SuperAdmin defaults to APPROVALS desk; Maker/Admin defaults to PAYEES master
   const [activeMainTab, setActiveMainTab] = useState<'APPROVALS' | 'PAYEES' | 'HISTORY'>(() => {
     const role = (user?.role || '').toUpperCase();
-    const isSuper = ['SUPERADMIN', 'SUPER_ADMIN', 'DIRECTOR'].includes(role) || user?.is_superuser === true;
+    const isSuper = ['SUPERADMIN', 'SUPER_ADMIN', 'DIRECTOR'].includes(role) || (user as any)?.is_superuser === true;
     return isSuper ? 'APPROVALS' : 'PAYEES';
   });
 
@@ -119,11 +120,17 @@ export default function BankRtgsHubPage() {
     }
   }, [activeMainTab, approvalStatusFilter, approvalCategoryFilter]);
 
-  // Filter requests locally for quick search
+  // Filter requests locally for quick search + selected Financial Year
+  const { filterBySelectedFY } = useFinancialYear();
+  const fyRequests = useMemo(
+    () => filterBySelectedFY(requests, (r) => r.bill_date || r.payment_date || r.requested_at),
+    [requests, filterBySelectedFY]
+  );
+
   const filteredRequests = useMemo(() => {
-    if (!approvalSearch.trim()) return requests;
+    if (!approvalSearch.trim()) return fyRequests;
     const q = approvalSearch.toLowerCase().trim();
-    return requests.filter(r =>
+    return fyRequests.filter(r =>
       r.beneficiary_name.toLowerCase().includes(q) ||
       r.approval_code.toLowerCase().includes(q) ||
       r.account_number.toLowerCase().includes(q) ||
@@ -131,13 +138,13 @@ export default function BankRtgsHubPage() {
       (r.narration && r.narration.toLowerCase().includes(q)) ||
       (r.bill_number && r.bill_number.toLowerCase().includes(q))
     );
-  }, [requests, approvalSearch]);
+  }, [fyRequests, approvalSearch]);
 
   // Request KPI Counts
   const requestMetrics = useMemo(() => {
-    const pendingList = requests.filter(r => r.status === 'PENDING');
-    const approvedList = requests.filter(r => r.status === 'APPROVED');
-    const paidList = requests.filter(r => r.status === 'PAID');
+    const pendingList = fyRequests.filter(r => r.status === 'PENDING');
+    const approvedList = fyRequests.filter(r => r.status === 'APPROVED');
+    const paidList = fyRequests.filter(r => r.status === 'PAID');
 
     return {
       totalCount: requests.length,
@@ -1801,7 +1808,7 @@ export default function BankRtgsHubPage() {
                 <Input
                   type="date"
                   value={rtgsDate}
-                  onChange={(e) => setReqDate(e.target.value)}
+                  onChange={(e) => setRtgsDate(e.target.value)}
                   className="text-xs h-8"
                 />
               </div>

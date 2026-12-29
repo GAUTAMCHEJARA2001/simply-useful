@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  useHREmployees, 
-  useEmployeeLedger, 
-  useLedgerMutations, 
-  useEmployeeLoans, 
+import {
+  useHREmployees,
+  useEmployeeLedger,
+  useLedgerMutations,
+  useEmployeeLoans,
   useLoanMutations,
   useSalarySlips
 } from '@/hooks/hr/useHR';
@@ -13,23 +13,23 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { 
-  IndianRupee, 
-  HandCoins, 
-  Search, 
-  Calendar, 
-  CreditCard, 
-  ArrowDownLeft, 
-  ArrowUpRight, 
-  CheckCircle2, 
-  AlertCircle, 
-  Filter, 
-  Check, 
-  Building2, 
-  User, 
-  Layers, 
-  TrendingUp, 
-  TrendingDown, 
+import {
+  IndianRupee,
+  HandCoins,
+  Search,
+  Calendar,
+  CreditCard,
+  ArrowDownLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  AlertCircle,
+  Filter,
+  Check,
+  Building2,
+  User,
+  Layers,
+  TrendingUp,
+  TrendingDown,
   RotateCcw,
   Receipt,
   FileText,
@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { useFinancialYear } from '@/contexts/FinancialYearContext';
 import apiClient from '@/api/client';
 import { SalarySlipPdfModal } from '@/components/PDF/SalarySlipPdfModal';
 import { rtgsService } from '@/api/services/rtgs.service';
@@ -79,7 +80,8 @@ export const EmployeeLedgerTab: React.FC = () => {
   }, [employees, selectedEmpId]);
 
   // Ledger query
-  const { data: ledgerData, isLoading: ledgerLoading } = useEmployeeLedger(selectedEmp?.id);
+  const { data: ledgerData, isLoading: ledgerLoading, refetch: refetchLedger } = useEmployeeLedger(selectedEmp?.id);
+  const { filterBySelectedFY } = useFinancialYear();
   // Loans query
   const { data: loans = [], isLoading: loansLoading } = useEmployeeLoans(selectedEmp?.id);
 
@@ -169,7 +171,7 @@ export const EmployeeLedgerTab: React.FC = () => {
 
   // Filtered transactions
   const filteredLedger = useMemo(() => {
-    const list = ledgerData?.ledger || [];
+    const list = filterBySelectedFY(ledgerData?.ledger || [], (tx: any) => tx.date);
     return list.filter((tx: any) => {
       if (typeFilter !== 'ALL' && tx.type !== typeFilter) return false;
       if (!txSearch.trim()) return true;
@@ -182,7 +184,7 @@ export const EmployeeLedgerTab: React.FC = () => {
         (tx.payment_mode || '').toLowerCase().includes(q)
       );
     });
-  }, [ledgerData?.ledger, typeFilter, txSearch]);
+  }, [ledgerData?.ledger, filterBySelectedFY, typeFilter, txSearch]);
 
   // Aggregate stats
   const stats = useMemo(() => {
@@ -267,7 +269,7 @@ export const EmployeeLedgerTab: React.FC = () => {
         // Create RTGS payment request for Maker-Checker SuperAdmin approval
         await rtgsService.createRequest({
           payment_mode: 'RTGS',
-          payee_category: 'ADVANCE',
+          payee_category: 'SALARY',
           expense_head: 'SALARY_ADVANCE',
           beneficiary_name: selectedEmp.name || 'Staff Member',
           account_number: selectedEmp.bank_account_number || '',
@@ -382,7 +384,7 @@ export const EmployeeLedgerTab: React.FC = () => {
               Select Employee
             </Label>
             <div className="relative">
-              <div 
+              <div
                 className="w-full flex items-center justify-between p-2.5 bg-background border border-border rounded-lg cursor-pointer hover:border-primary/50 transition-colors shadow-2xs"
                 onClick={() => setEmpDropdownOpen(prev => !prev)}
               >
@@ -547,13 +549,13 @@ export const EmployeeLedgerTab: React.FC = () => {
                 )}>
                   {Currency(stats.currentBalance)}
                 </div>
-                <Badge 
-                  variant="outline" 
+                <Badge
+                  variant="outline"
                   className={cn(
                     "text-[10px] font-bold py-0.5",
                     stats.currentBalance > 0 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" :
-                    stats.currentBalance < 0 ? "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300" :
-                    "border-border bg-muted text-muted-foreground"
+                      stats.currentBalance < 0 ? "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300" :
+                        "border-border bg-muted text-muted-foreground"
                   )}
                 >
                   {stats.currentBalance > 0 ? "● Company Owes Employee" : stats.currentBalance < 0 ? "● Employee Owes Company" : "● Account Settled"}
@@ -621,9 +623,9 @@ export const EmployeeLedgerTab: React.FC = () => {
                     {loans.length} Record{loans.length > 1 ? 's' : ''}
                   </Badge>
                 </div>
-                <Button 
-                  size="sm" 
-                  variant="ghost" 
+                <Button
+                  size="sm"
+                  variant="ghost"
                   onClick={() => setLoanModalOpen(true)}
                   className="text-xs text-primary gap-1 h-7 cursor-pointer"
                 >
@@ -633,8 +635,8 @@ export const EmployeeLedgerTab: React.FC = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {loans.map((loan: any) => (
-                  <div 
-                    key={loan.id} 
+                  <div
+                    key={loan.id}
                     className={cn(
                       "p-3.5 rounded-lg border text-xs space-y-2.5 transition-all bg-card/60",
                       loan.is_active ? "border-amber-500/30 hover:border-amber-500/60" : "border-border/60 opacity-75"
@@ -642,8 +644,8 @@ export const EmployeeLedgerTab: React.FC = () => {
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-foreground">Loan #{loan.id}</span>
-                      <Badge 
-                        variant={loan.is_active ? "default" : "secondary"} 
+                      <Badge
+                        variant={loan.is_active ? "default" : "secondary"}
                         className={cn(
                           "text-[9px] py-0 px-1.5",
                           loan.is_active ? "bg-amber-600 text-white" : "bg-muted text-muted-foreground"
@@ -679,18 +681,18 @@ export const EmployeeLedgerTab: React.FC = () => {
                         <span>{loan.repaid_pct}%</span>
                       </div>
                       <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-                        <div 
-                          className="bg-emerald-600 h-1.5 rounded-full transition-all" 
-                          style={{ width: `${Math.min(100, loan.repaid_pct)}%` }} 
+                        <div
+                          className="bg-emerald-600 h-1.5 rounded-full transition-all"
+                          style={{ width: `${Math.min(100, loan.repaid_pct)}%` }}
                         />
                       </div>
                     </div>
 
                     {loan.is_active && (
                       <div className="pt-1 flex justify-end">
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
+                        <Button
+                          size="sm"
+                          variant="outline"
                           onClick={() => openSetOffModal(loan)}
                           className="text-[11px] h-7 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer gap-1"
                         >
@@ -814,8 +816,8 @@ export const EmployeeLedgerTab: React.FC = () => {
                     </tr>
                   ) : (
                     filteredLedger.map((tx: any) => (
-                      <tr 
-                        key={tx.id} 
+                      <tr
+                        key={tx.id}
                         onClick={() => setDetailsModal(tx)}
                         className="hover:bg-muted/30 cursor-pointer transition-colors"
                       >
@@ -824,8 +826,8 @@ export const EmployeeLedgerTab: React.FC = () => {
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
-                            <Badge 
-                              variant="outline" 
+                            <Badge
+                              variant="outline"
                               className={cn(
                                 "text-[10px] font-bold py-0.5 px-2",
                                 tx.type === 'ADVANCE' && "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
@@ -1161,18 +1163,18 @@ export const EmployeeLedgerTab: React.FC = () => {
               <Button type="button" variant="outline" onClick={() => setLoanModalOpen(false)}>
                 Cancel
               </Button>
-              <Button 
-                type="submit" 
-                disabled={isSubmitting} 
+              <Button
+                type="submit"
+                disabled={isSubmitting}
                 className={cn(
                   "text-white gap-1.5 font-semibold",
                   loanForm.submit_rtgs ? "bg-blue-600 hover:bg-blue-700" : "bg-amber-600 hover:bg-amber-700"
                 )}
               >
-                {isSubmitting 
-                  ? 'Processing...' 
-                  : loanForm.submit_rtgs 
-                    ? 'Submit RTGS to SuperAdmin' 
+                {isSubmitting
+                  ? 'Processing...'
+                  : loanForm.submit_rtgs
+                    ? 'Submit RTGS to SuperAdmin'
                     : 'Issue Loan & Post to Ledger'}
               </Button>
             </DialogFooter>

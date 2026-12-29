@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFinancialYear } from '@/contexts/FinancialYearContext';
+import { getCurrentFY } from '@/utils/financialYear';
 import { directorService, DirectorDashboardData, DirectorDashboardParams } from '@/api/services/director.service';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -55,10 +57,47 @@ import {
 export const DirectorDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { selectedFY, fyBounds } = useFinancialYear();
 
-  const [period, setPeriod] = useState<'today' | 'wtd' | 'mtd' | 'qtd' | 'ytd' | 'custom'>('mtd');
-  const [customStart, setCustomStart] = useState('');
-  const [customEnd, setCustomEnd] = useState('');
+  const [period, setPeriod] = useState<'today' | 'wtd' | 'mtd' | 'qtd' | 'ytd' | 'custom'>(() =>
+    selectedFY !== getCurrentFY() ? 'custom' : 'mtd'
+  );
+  const [customStart, setCustomStart] = useState(() => {
+    if (selectedFY === 'ALL') return '2020-04-01';
+    if (selectedFY !== getCurrentFY() && fyBounds) {
+      const d = fyBounds.start;
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    return '';
+  });
+  const [customEnd, setCustomEnd] = useState(() => {
+    if (selectedFY === 'ALL') {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+    }
+    if (selectedFY !== getCurrentFY() && fyBounds) {
+      const d = new Date(fyBounds.endExclusive.getTime() - 86400000);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    return '';
+  });
+  const lastSyncedFYRef = React.useRef(selectedFY);
+
+  useEffect(() => {
+    if (lastSyncedFYRef.current === selectedFY) return;
+    lastSyncedFYRef.current = selectedFY;
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (selectedFY === 'ALL') {
+      setCustomStart('2020-04-01');
+      setCustomEnd(fmt(new Date()));
+      setPeriod('custom');
+    } else if (fyBounds) {
+      setCustomStart(fmt(fyBounds.start));
+      setCustomEnd(fmt(new Date(fyBounds.endExclusive.getTime() - 86400000)));
+      setPeriod('custom');
+    }
+  }, [selectedFY, fyBounds]);
   const [showCustomPicker, setShowCustomPicker] = useState(false);
   const [privacyMask, setPrivacyMask] = useState(false);
   const [unitMode, setUnitMode] = useState<'LAKHS' | 'FULL'>('LAKHS');
@@ -150,7 +189,7 @@ export const DirectorDashboardPage: React.FC = () => {
 
   return (
     <div className="flex-1 w-full min-w-0 p-3 sm:p-5 lg:p-6 bg-slate-50/60 dark:bg-background overflow-y-auto space-y-6 print:p-0 print:bg-white">
-      
+
       {/* ── TOP EXECUTIVE BANNER & CONTROLS ── */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 text-white p-5 sm:p-7 shadow-2xl border border-slate-800">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -260,11 +299,10 @@ export const DirectorDashboardPage: React.FC = () => {
                   if (p.id === 'custom') setShowCustomPicker(true);
                   else setShowCustomPicker(false);
                 }}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                  period === p.id
-                    ? 'bg-white text-slate-900 shadow-md scale-102'
-                    : 'bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white'
-                }`}
+                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${period === p.id
+                  ? 'bg-white text-slate-900 shadow-md scale-102'
+                  : 'bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white'
+                  }`}
               >
                 {p.label}
               </button>
@@ -549,7 +587,7 @@ export const DirectorDashboardPage: React.FC = () => {
       {/* ── 1. THE BOARDROOM FINANCIAL TICKER (6 CORE ENTERPRISE PILLARS) ── */}
       {/* ──────────────────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
-        
+
         {/* Card 1: Net Operating Surplus (EBITDA Proxy) */}
         <Card className="border border-emerald-200 dark:border-emerald-950 bg-gradient-to-b from-white to-emerald-50/40 dark:from-slate-900 dark:to-emerald-950/20 shadow-sm relative overflow-hidden">
           <div className="absolute top-0 right-0 w-20 h-20 bg-emerald-500/10 rounded-full blur-xl pointer-events-none" />
@@ -697,7 +735,7 @@ export const DirectorDashboardPage: React.FC = () => {
       {/* ── 2. EXECUTIVE P&L WATERFALL & 6-MONTH TREND ── */}
       {/* ──────────────────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        
+
         {/* Panel A: The Executive Profit & Loss Waterfall Step-Down (7 cols) */}
         <Card className="lg:col-span-7 border border-slate-200 dark:border-slate-800 shadow-sm">
           <CardHeader className="py-4 px-5 border-b border-border/70 bg-muted/20 flex flex-row items-center justify-between">
@@ -740,15 +778,14 @@ export const DirectorDashboardPage: React.FC = () => {
                   {/* Progress visualization */}
                   <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        isTotal
-                          ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
-                          : isSubtotal
+                      className={`h-full rounded-full transition-all duration-500 ${isTotal
+                        ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                        : isSubtotal
                           ? 'bg-indigo-500'
                           : step.type === 'REVENUE'
-                          ? 'bg-blue-600'
-                          : 'bg-amber-500'
-                      }`}
+                            ? 'bg-blue-600'
+                            : 'bg-amber-500'
+                        }`}
                       style={{
                         width: `${Math.min(100, Math.abs(step.pct))}%`,
                       }}
@@ -844,7 +881,7 @@ export const DirectorDashboardPage: React.FC = () => {
       {/* ── 3. BRIEF OF OPERATIONS (FACTORY MANUFACTURING & FIELD SALES) ── */}
       {/* ──────────────────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        
+
         {/* Operations Card 1: Factory & Plant Manufacturing Command */}
         <Card className="border border-slate-200 dark:border-slate-800 shadow-sm">
           <CardHeader className="py-4 px-5 border-b border-border/70 bg-muted/20 flex flex-row items-center justify-between">

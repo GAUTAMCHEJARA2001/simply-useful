@@ -16,7 +16,7 @@ export interface RtgsHistoryRecord {
   amount: number;
   narration: string;
   chequeNumber?: string;
-  source: 'HUB_SINGLE' | 'HUB_BULK' | 'PAYROLL_SINGLE' | 'PAYROLL_BULK' | 'SLIPS_MODAL';
+  source: 'HUB_SINGLE' | 'HUB_BULK' | 'PAYROLL_SINGLE' | 'PAYROLL_BULK' | 'SLIPS_MODAL' | 'APPROVAL_GATE' | 'APPROVAL_BULK';
   companyAccount?: string;
   companyBank?: string;
 }

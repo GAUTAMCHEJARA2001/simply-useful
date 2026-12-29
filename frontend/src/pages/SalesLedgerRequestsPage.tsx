@@ -8,6 +8,7 @@ import { api } from '@/api/client';
 import { Loader2, FileText, CheckCircle, Clock, Plus, Download } from 'lucide-react';
 import { formatDistanceToNow, format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { useFinancialYear } from '@/contexts/FinancialYearContext';
 import { useNavigate } from 'react-router-dom';
 
 interface LedgerReq {
@@ -31,6 +32,8 @@ const SalesLedgerRequestsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const { toast } = useToast();
+  const { filterBySelectedFY } = useFinancialYear();
+  const fyRequests = filterBySelectedFY(requests, (r) => r.requested_at);
   const navigate = useNavigate();
 
   const fetchRequests = async () => {
@@ -115,7 +118,7 @@ const SalesLedgerRequestsPage: React.FC = () => {
               <Loader2 className="w-8 h-8 animate-spin mb-4 text-primary" />
               <p>Loading your requests...</p>
             </div>
-          ) : requests.length === 0 ? (
+          ) : fyRequests.length === 0 ? (
             <div className="text-center py-12 text-gray-500 border-2 border-dashed rounded-lg">
               <FileText className="w-12 h-12 mx-auto text-gray-300 mb-3" />
               <p className="font-medium text-lg">No requests yet</p>
@@ -124,7 +127,7 @@ const SalesLedgerRequestsPage: React.FC = () => {
           ) : (
             <DataTable
               columns={['Document & Party', 'Details', 'Requested At', 'Status', 'Completed At']}
-              rows={requests.map(req => {
+              rows={fyRequests.map(req => {
                 let docLabel = req.document_type === 'OTHER' ? (req.other_document_name || 'Other') : (req.document_type || 'Ledger');
                 if (req.document_type === 'PRICELIST') docLabel = 'Price List';
                 

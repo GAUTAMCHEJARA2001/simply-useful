@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFinancialYear } from '@/contexts/FinancialYearContext';
 import { paymentService } from '@/api/services/payment.service';
 import { PaymentReceipt } from '@/types';
 import { useToast } from '@/hooks/use-toast';
@@ -12,6 +13,7 @@ import { format } from 'date-fns';
 const AdminPaymentsPage: React.FC = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { filterBySelectedFY } = useFinancialYear();
   const [payments, setPayments] = useState<PaymentReceipt[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -65,9 +67,17 @@ const AdminPaymentsPage: React.FC = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {payments.length === 0 ? (
-                  <TableRow><TableCell colSpan={8} className="text-center py-4">No payment entries found.</TableCell></TableRow>
-                ) : payments.map(payment => (
+                {(() => {
+                  const fyPayments = filterBySelectedFY(
+                    payments,
+                    (p: any) => p.createdAt || p.created_at || p.date
+                  );
+                  if (fyPayments.length === 0) {
+                    return (
+                      <TableRow><TableCell colSpan={8} className="text-center py-4">No payment entries found.</TableCell></TableRow>
+                    );
+                  }
+                  return fyPayments.map(payment => (
                   <TableRow key={payment.id}>
                     <TableCell>{payment.createdAt ? format(new Date(payment.createdAt), 'dd MMM yyyy') : '-'}</TableCell>
                     <TableCell>{payment.partyName} <span className="text-xs text-gray-500">({payment.partyType})</span></TableCell>
@@ -86,11 +96,10 @@ const AdminPaymentsPage: React.FC = () => {
                       )}
                     </TableCell>
                     <TableCell>
-                      <span className={`px-2 py-1 rounded text-xs font-semibold ${
-                        payment.status === 'VERIFIED' ? 'bg-green-100 text-green-800' :
+                      <span className={`px-2 py-1 rounded text-xs font-semibold ${payment.status === 'VERIFIED' ? 'bg-green-100 text-green-800' :
                         payment.status === 'REJECTED' ? 'bg-red-100 text-red-800' :
-                        'bg-yellow-100 text-yellow-800'
-                      }`}>
+                          'bg-yellow-100 text-yellow-800'
+                        }`}>
                         {payment.status}
                       </span>
                     </TableCell>
@@ -107,7 +116,8 @@ const AdminPaymentsPage: React.FC = () => {
                       )}
                     </TableCell>
                   </TableRow>
-                ))}
+                  ));
+                })()}
               </TableBody>
             </Table>
           </div>

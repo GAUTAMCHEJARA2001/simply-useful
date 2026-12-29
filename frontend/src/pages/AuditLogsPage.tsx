@@ -2,13 +2,14 @@ import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFinancialYear } from '@/contexts/FinancialYearContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { 
-  Activity, AlertTriangle, ShieldAlert, CheckCircle, Search, RefreshCw, 
+import {
+  Activity, AlertTriangle, ShieldAlert, CheckCircle, Search, RefreshCw,
   Trash2, Download, Filter, UserCheck, Eye, Shield
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -45,6 +46,7 @@ const typeIcons: Record<string, any> = {
 export const AuditLogsPage: React.FC = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { selectedFY, fyBounds } = useFinancialYear();
 
   const [logTypeFilter, setLogTypeFilter] = useState<string>('ALL');
   const [featureFilter, setFeatureFilter] = useState<string>('ALL');
@@ -56,15 +58,27 @@ export const AuditLogsPage: React.FC = () => {
 
   const isSuperAdmin = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN';
 
+  const fyStartStr = fyBounds
+    ? `${fyBounds.start.getFullYear()}-${String(fyBounds.start.getMonth() + 1).padStart(2, '0')}-${String(fyBounds.start.getDate()).padStart(2, '0')}`
+    : '';
+  const fyEndStr = fyBounds
+    ? (() => {
+        const d = new Date(fyBounds.endExclusive.getTime() - 86400000);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      })()
+    : '';
+
   const { data, isLoading, isRefetching, refetch } = useQuery({
-    queryKey: ['audit-logs', logTypeFilter, featureFilter, searchTerm, startDate, endDate, page],
+    queryKey: ['audit-logs', logTypeFilter, featureFilter, searchTerm, startDate, endDate, selectedFY, page],
     queryFn: async () => {
       const params: any = { page, limit: 100 };
       if (logTypeFilter !== 'ALL') params.logType = logTypeFilter;
       if (featureFilter !== 'ALL') params.feature = featureFilter;
       if (searchTerm.trim()) params.search = searchTerm.trim();
-      if (startDate) params.startDate = startDate;
-      if (endDate) params.endDate = endDate;
+      const effStart = startDate || fyStartStr;
+      const effEnd = endDate || fyEndStr;
+      if (effStart) params.startDate = effStart;
+      if (effEnd) params.endDate = effEnd;
 
       const res = await api.get('/system/logs/list', { params });
       return res.data?.data || { logs: [], meta: { total: 0, pages: 1 } };
@@ -306,7 +320,7 @@ export const AuditLogsPage: React.FC = () => {
                     return (
                       <tr key={log.id} className="hover:bg-muted/20 transition-colors">
                         <td className="px-4 py-3 whitespace-nowrap text-muted-foreground text-[11px]">
-                          {new Date(log.createdAt).toLocaleDateString()} {new Date(log.createdAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
+                          {new Date(log.createdAt).toLocaleDateString()} {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-col">
@@ -396,7 +410,7 @@ export const AuditLogsPage: React.FC = () => {
                 </div>
                 <div>
                   <p className="text-[11px] font-bold text-muted-foreground mb-0.5">📅 Date & Time</p>
-                  <p className="font-semibold">{new Date(selectedLog.createdAt).toLocaleDateString()} {new Date(selectedLog.createdAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}</p>
+                  <p className="font-semibold">{new Date(selectedLog.createdAt).toLocaleDateString()} {new Date(selectedLog.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>
                 </div>
                 <div>
                   <p className="text-[11px] font-bold text-muted-foreground mb-0.5">🔖 Type</p>
@@ -486,9 +500,9 @@ export const AuditLogsPage: React.FC = () => {
               })()}
 
               {selectedLog.ipAddress && (
-              <div className="text-xs text-muted-foreground pt-1 border-t border-border">
-                IP Address: {selectedLog.ipAddress}
-              </div>
+                <div className="text-xs text-muted-foreground pt-1 border-t border-border">
+                  IP Address: {selectedLog.ipAddress}
+                </div>
               )}
             </div>
           </DialogContent>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFinancialYear } from '@/contexts/FinancialYearContext';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -179,9 +180,16 @@ export const CNDiscountManagementPage: React.FC = () => {
     }
   };
 
+  const { filterBySelectedFY } = useFinancialYear();
+
   // Filtered list
+  const fyRequestsList = useMemo(
+    () => filterBySelectedFY(requestsList, (req) => req.created_at || req.invoice_date),
+    [requestsList, filterBySelectedFY]
+  );
+
   const filteredList = useMemo(() => {
-    return requestsList.filter((req) => {
+    return fyRequestsList.filter((req) => {
       if (partyTypeFilter !== 'ALL' && req.party_type !== partyTypeFilter) {
         return false;
       }
@@ -198,7 +206,7 @@ export const CNDiscountManagementPage: React.FC = () => {
       }
       return true;
     });
-  }, [requestsList, partyTypeFilter, searchQuery]);
+  }, [fyRequestsList, partyTypeFilter, searchQuery]);
 
   // Aggregate metrics
   const metrics = useMemo(() => {
@@ -233,7 +241,7 @@ export const CNDiscountManagementPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950 p-4 md:p-6 lg:p-8 space-y-6">
-      
+
       {/* ── Main Professional Navigation Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/70">
         <div>
@@ -359,11 +367,10 @@ export const CNDiscountManagementPage: React.FC = () => {
                   <button
                     key={st}
                     onClick={() => setRequestsFilterStatus(st)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
-                      requestsFilterStatus === st
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${requestsFilterStatus === st
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                      }`}
                   >
                     {st === 'ALL' ? 'All Status' : st}
                   </button>
@@ -375,11 +382,10 @@ export const CNDiscountManagementPage: React.FC = () => {
                   <button
                     key={pt}
                     onClick={() => setPartyTypeFilter(pt)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
-                      partyTypeFilter === pt
-                        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${partyTypeFilter === pt
+                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                      }`}
                   >
                     {pt === 'ALL' ? 'All Parties' : pt === 'DEALER' ? 'Dealers' : 'Distributors'}
                   </button>
@@ -513,13 +519,12 @@ export const CNDiscountManagementPage: React.FC = () => {
                             {creatorRole && (
                               <Badge
                                 variant="outline"
-                                className={`text-[9px] py-0 px-1 font-semibold uppercase ${
-                                  creatorRole.includes('SUPERADMIN')
-                                    ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200'
-                                    : creatorRole.includes('ADMIN')
+                                className={`text-[9px] py-0 px-1 font-semibold uppercase ${creatorRole.includes('SUPERADMIN')
+                                  ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200'
+                                  : creatorRole.includes('ADMIN')
                                     ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200'
                                     : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200'
-                                }`}
+                                  }`}
                               >
                                 {creatorRole}
                               </Badge>
@@ -580,7 +585,7 @@ export const CNDiscountManagementPage: React.FC = () => {
                                 onClick={() =>
                                   handleCopyNarration(
                                     req.accounting_narration ||
-                                      `SuperAdmin Approved ${req.request_type} Ref: ${req.request_id} for ${req.party_name}. Reason: ${req.reason}`,
+                                    `SuperAdmin Approved ${req.request_type} Ref: ${req.request_id} for ${req.party_name}. Reason: ${req.reason}`,
                                     req.id
                                   )
                                 }
@@ -720,11 +725,10 @@ export const CNDiscountManagementPage: React.FC = () => {
               size="sm"
               onClick={handleSubmitReview}
               disabled={submittingReview}
-              className={`text-xs font-bold ${
-                reviewAction === 'APPROVE'
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-rose-600 hover:bg-rose-700 text-white'
-              }`}
+              className={`text-xs font-bold ${reviewAction === 'APPROVE'
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                : 'bg-rose-600 hover:bg-rose-700 text-white'
+                }`}
             >
               {submittingReview ? (
                 <>

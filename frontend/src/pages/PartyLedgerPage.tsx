@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { useFinancialYear } from '@/contexts/FinancialYearContext';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -95,12 +96,15 @@ interface LedgerEntry {
   debit: number;
   credit: number;
   running_balance: number;
+  balance?: number;
   narration: string;
   payment_mode?: string;
   status?: string;
   ref_id?: string;
   requested_by_name?: string;
   requested_by_role?: string;
+  is_manual?: boolean;
+  manual_id?: string | number;
 }
 
 interface CNDiscountRequest {
@@ -284,7 +288,7 @@ export const PartyLedgerPage: React.FC = () => {
     fetchLiveLedger(pType, pId);
   };
 
-// Save or update Opening Balance
+  // Save or update Opening Balance
   const handleSaveOpeningBalance = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPartyId || !partyInfo) {
@@ -439,7 +443,7 @@ export const PartyLedgerPage: React.FC = () => {
       'Voucher No': entry.voucher_no || '',
       'Debit (Dr)': entry.debit ? Number(entry.debit).toFixed(2) : '',
       'Credit (Cr)': entry.credit ? Number(entry.credit).toFixed(2) : '',
-      'Balance (₹)': entry.balance ? Number(entry.balance).toFixed(2) : '',
+      'Balance (₹)': (entry.running_balance ?? entry.balance) ? Number(entry.running_balance ?? entry.balance).toFixed(2) : '',
       'Narration / Particulars': entry.narration || '',
     }));
 
@@ -533,8 +537,11 @@ export const PartyLedgerPage: React.FC = () => {
   }, [dealers, distributors]);
 
   // Filtered Statement Entries
+  const { isInSelectedFY } = useFinancialYear();
+
   const filteredStatement = useMemo(() => {
     return statement.filter(entry => {
+      if (entry.date && !isInSelectedFY(entry.date)) return false;
       if (statementFilterType !== 'ALL') {
         if (statementFilterType === 'SALES' && entry.type !== 'SALES') return false;
         if (statementFilterType === 'PAYMENTS' && entry.type !== 'PAYMENT') return false;
@@ -556,7 +563,7 @@ export const PartyLedgerPage: React.FC = () => {
 
       return true;
     });
-  }, [statement, statementFilterType, fromDate, toDate, statementSearch]);
+  }, [statement, isInSelectedFY, statementFilterType, fromDate, toDate, statementSearch]);
 
   const statementTotals = useMemo(() => {
     let debits = 0;
@@ -576,7 +583,7 @@ export const PartyLedgerPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950 p-4 md:p-6 lg:p-8 space-y-6">
-      
+
       {/* ── Main Professional Navigation Bar ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/70">
         <div>
@@ -633,11 +640,10 @@ export const PartyLedgerPage: React.FC = () => {
           <button
             type="button"
             onClick={handleBackToDirectory}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-              !selectedPartyId && paramTab !== 'cn_requests'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                : 'bg-slate-100 dark:bg-slate-800/80 text-muted-foreground hover:text-foreground'
-            }`}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${!selectedPartyId && paramTab !== 'cn_requests'
+              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+              : 'bg-slate-100 dark:bg-slate-800/80 text-muted-foreground hover:text-foreground'
+              }`}
           >
             <Building2 className="w-3.5 h-3.5" />
             Party Accounts Directory ({directoryTotals.totalCount})
@@ -671,7 +677,7 @@ export const PartyLedgerPage: React.FC = () => {
       {/* ────────────────────────────────────────────────────────────────────── */}
       {!selectedPartyId && paramTab !== 'cn_requests' && (
         <div className="space-y-5 animate-in fade-in-50 duration-200">
-          
+
           {/* Top Quick Accounting Summary Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <Card className="border border-border/80 shadow-xs bg-card">
@@ -748,11 +754,10 @@ export const PartyLedgerPage: React.FC = () => {
                     key={pill.id}
                     type="button"
                     onClick={() => setDirectoryTypeFilter(pill.id as any)}
-                    className={`text-xs px-2.5 py-1 rounded-md font-semibold transition-all ${
-                      directoryTypeFilter === pill.id
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-muted-foreground hover:text-foreground'
-                    }`}
+                    className={`text-xs px-2.5 py-1 rounded-md font-semibold transition-all ${directoryTypeFilter === pill.id
+                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-muted-foreground hover:text-foreground'
+                      }`}
                   >
                     {pill.label}
                   </button>
@@ -847,11 +852,10 @@ export const PartyLedgerPage: React.FC = () => {
                           </td>
 
                           <td className="px-3 py-3 whitespace-nowrap">
-                            <Badge variant="outline" className={`text-[10px] py-0 font-semibold ${
-                              p._type === 'DISTRIBUTOR'
-                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300'
-                                : 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-300'
-                            }`}>
+                            <Badge variant="outline" className={`text-[10px] py-0 font-semibold ${p._type === 'DISTRIBUTOR'
+                              ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-300'
+                              }`}>
                               {p._type}
                             </Badge>
                           </td>
@@ -916,7 +920,7 @@ export const PartyLedgerPage: React.FC = () => {
       {/* ────────────────────────────────────────────────────────────────────── */}
       {selectedPartyId && paramTab !== 'cn_requests' && (
         <div className="space-y-5 animate-in fade-in-50 duration-200">
-          
+
           {loadingLedger ? (
             <Card className="p-12 text-center flex flex-col items-center justify-center">
               <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
@@ -1102,11 +1106,10 @@ export const PartyLedgerPage: React.FC = () => {
                           key={pill.id}
                           type="button"
                           onClick={() => setStatementFilterType(pill.id)}
-                          className={`text-xs px-2.5 py-1 rounded-md font-semibold transition-all ${
-                            statementFilterType === pill.id
-                              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                              : 'bg-slate-100 dark:bg-slate-800 text-muted-foreground hover:text-foreground'
-                          }`}
+                          className={`text-xs px-2.5 py-1 rounded-md font-semibold transition-all ${statementFilterType === pill.id
+                            ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-muted-foreground hover:text-foreground'
+                            }`}
                         >
                           {pill.label}
                         </button>
@@ -1363,22 +1366,20 @@ export const PartyLedgerPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setOpeningSide('DR')}
-                  className={`py-2 px-3 rounded-lg border text-xs font-bold transition-all ${
-                    openingSide === 'DR'
-                      ? 'bg-rose-50 border-rose-300 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                      : 'border-border text-muted-foreground hover:bg-accent'
-                  }`}
+                  className={`py-2 px-3 rounded-lg border text-xs font-bold transition-all ${openingSide === 'DR'
+                    ? 'bg-rose-50 border-rose-300 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                    : 'border-border text-muted-foreground hover:bg-accent'
+                    }`}
                 >
                   Debit (Dr) — Party Owes You
                 </button>
                 <button
                   type="button"
                   onClick={() => setOpeningSide('CR')}
-                  className={`py-2 px-3 rounded-lg border text-xs font-bold transition-all ${
-                    openingSide === 'CR'
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                      : 'border-border text-muted-foreground hover:bg-accent'
-                  }`}
+                  className={`py-2 px-3 rounded-lg border text-xs font-bold transition-all ${openingSide === 'CR'
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                    : 'border-border text-muted-foreground hover:bg-accent'
+                    }`}
                 >
                   Credit (Cr) — Advance / You Owe
                 </button>
