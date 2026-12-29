@@ -432,11 +432,11 @@ interface DisplayedExpenseItem {
                       {e.remarks ? ` · ${e.remarks}` : ''}
                     </p>
 
-                    {isHr && (e.soName || e.soEmail) && (
+                    {isHr && ((e as any).soName || e.soEmail) && (
                       <p className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-1">
                         <span>For:</span>
-                        <strong className="text-foreground">{e.soName || e.soEmail}</strong>
-                        {e.soName && e.soEmail && e.soName.toLowerCase() !== e.soEmail.toLowerCase() && (
+                        <strong className="text-foreground">{(e as any).soName || e.soEmail}</strong>
+                        {(e as any).soName && e.soEmail && (e as any).soName.toLowerCase() !== e.soEmail.toLowerCase() && (
                           <span className="font-mono text-[10px] opacity-80">({e.soEmail})</span>
                         )}
                       </p>

@@ -10,17 +10,17 @@ export const mockUsers: User[] = [
 ];
 
 export const mockDealers: Dealer[] = [
-  { dealerCode: 'DL001', dealerName: 'Sharma Tiles', city: 'Mumbai', assignedSoEmail: 'sales@tileco.com', distributorName: 'West Dist.', creditLimit: 500000, outstanding: 125000, active: true },
-  { dealerCode: 'DL002', dealerName: 'Patel Hardware', city: 'Ahmedabad', assignedSoEmail: 'sales@tileco.com', distributorName: 'West Dist.', creditLimit: 300000, outstanding: 50000, active: true },
-  { dealerCode: 'DL003', dealerName: 'Singh Building Materials', city: 'Delhi', assignedSoEmail: 'sales@tileco.com', distributorName: 'North Dist.', creditLimit: 400000, outstanding: 380000, active: true },
-  { dealerCode: 'DL004', dealerName: 'Reddy Constructions', city: 'Hyderabad', assignedSoEmail: 'sales2@tileco.com', distributorName: 'South Dist.', creditLimit: 600000, outstanding: 200000, active: true },
-  { dealerCode: 'DL005', dealerName: 'Gupta Traders', city: 'Pune', assignedSoEmail: 'sales@tileco.com', distributorName: 'West Dist.', creditLimit: 250000, outstanding: 100000, active: false },
+  { dealerCode: 'DL001', dealerName: 'Sharma Tiles', city: 'Mumbai', assignedSoEmails: ['sales@tileco.com'], distributorName: 'West Dist.', creditLimit: 500000, outstanding: 125000, active: true },
+  { dealerCode: 'DL002', dealerName: 'Patel Hardware', city: 'Ahmedabad', assignedSoEmails: ['sales@tileco.com'], distributorName: 'West Dist.', creditLimit: 300000, outstanding: 50000, active: true },
+  { dealerCode: 'DL003', dealerName: 'Singh Building Materials', city: 'Delhi', assignedSoEmails: ['sales@tileco.com'], distributorName: 'North Dist.', creditLimit: 400000, outstanding: 380000, active: true },
+  { dealerCode: 'DL004', dealerName: 'Reddy Constructions', city: 'Hyderabad', assignedSoEmails: ['sales2@tileco.com'], distributorName: 'South Dist.', creditLimit: 600000, outstanding: 200000, active: true },
+  { dealerCode: 'DL005', dealerName: 'Gupta Traders', city: 'Pune', assignedSoEmails: ['sales@tileco.com'], distributorName: 'West Dist.', creditLimit: 250000, outstanding: 100000, active: false },
 ];
 
 export const mockDistributors: Distributor[] = [
-  { distributorName: 'West Dist.', area: 'Western Region', assignedSoEmail: 'sales@tileco.com', creditLimit: 2000000, outstanding: 500000, active: true },
-  { distributorName: 'North Dist.', area: 'Northern Region', assignedSoEmail: 'sales@tileco.com', creditLimit: 1500000, outstanding: 300000, active: true },
-  { distributorName: 'South Dist.', area: 'Southern Region', assignedSoEmail: 'sales2@tileco.com', creditLimit: 1800000, outstanding: 700000, active: true },
+  { distributorName: 'West Dist.', area: 'Western Region', assignedSoEmails: ['sales@tileco.com'], creditLimit: 2000000, outstanding: 500000, active: true },
+  { distributorName: 'North Dist.', area: 'Northern Region', assignedSoEmails: ['sales@tileco.com'], creditLimit: 1500000, outstanding: 300000, active: true },
+  { distributorName: 'South Dist.', area: 'Southern Region', assignedSoEmails: ['sales2@tileco.com'], creditLimit: 1800000, outstanding: 700000, active: true },
 ];
 
 export const mockProducts: Product[] = [

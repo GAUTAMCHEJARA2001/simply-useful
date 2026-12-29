@@ -23,10 +23,12 @@ import {
 } from '@/api/services/salesTarget.service';
 import { formatIndianCurrency, formatIndianNumber } from '@/utils/format';
 import { cn } from '@/lib/utils';
+import { useFinancialYear } from '@/contexts/FinancialYearContext';
 
 export const SalesTargetsPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { selectedFY, fyBounds } = useFinancialYear();
 
   const userRole = (user?.role || '').toUpperCase();
   const isSuperUser = (user as any)?.is_superuser || ['SUPERUSER', 'SUPER_USER'].includes(userRole);
@@ -36,6 +38,16 @@ export const SalesTargetsPage: React.FC = () => {
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [selectedUserId, setSelectedUserId] = useState<string>('');
+
+  const lastFYRef = React.useRef(selectedFY);
+  useEffect(() => {
+    if (lastFYRef.current === selectedFY) return;
+    lastFYRef.current = selectedFY;
+    if (fyBounds) {
+      const startYear = fyBounds.start.getFullYear();
+      setSelectedYear(selectedMonth >= 4 ? startYear : startYear + 1);
+    }
+  }, [selectedFY, fyBounds, selectedMonth]);
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<SalesTargetListResponse | null>(null);

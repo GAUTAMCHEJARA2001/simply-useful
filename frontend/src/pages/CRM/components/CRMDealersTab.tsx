@@ -571,7 +571,7 @@ export const CRMDealersTab: React.FC<CRMDealersTabProps> = ({
       <LedgerModal
         isOpen={ledgerOpen}
         onClose={() => setLedgerOpen(false)}
-        partyCode={ledgerTarget}
+        defaultSearch={ledgerTarget}
       />
     </div>
   );

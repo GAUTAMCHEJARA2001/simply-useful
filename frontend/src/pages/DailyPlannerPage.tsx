@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFinancialYear } from '@/contexts/FinancialYearContext';
 import {
   DailyPlanTask,
   PlanTaskPriority,
@@ -103,8 +104,23 @@ export default function DailyPlannerPage() {
   const [missPromptTaskId, setMissPromptTaskId] = useState<string | null>(null);
 
   // Analytics & Team Evaluation
+  const { selectedFY, fyBounds } = useFinancialYear();
   const [startDate, setStartDate] = useState<string>(() => getDateDaysAgoStr(13));
   const [endDate, setEndDate] = useState<string>(getIstTodayStr);
+  const lastPlannerFYRef = React.useRef(selectedFY);
+  useEffect(() => {
+    if (lastPlannerFYRef.current === selectedFY) return;
+    lastPlannerFYRef.current = selectedFY;
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (selectedFY === 'ALL') {
+      setStartDate('2020-04-01');
+      setEndDate(getIstTodayStr());
+    } else if (fyBounds) {
+      setStartDate(fmt(fyBounds.start));
+      setEndDate(fmt(new Date(fyBounds.endExclusive.getTime() - 86400000)));
+    }
+  }, [selectedFY, fyBounds]);
   const [selectedUserId, setSelectedUserId] = useState<string>('');
   const [analytics, setAnalytics] = useState<PlannerAnalyticsResponse | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
@@ -1428,8 +1444,8 @@ export default function DailyPlannerPage() {
                                   u.owner_score >= 75
                                     ? 'bg-emerald-100 text-emerald-800 border-emerald-200 font-bold'
                                     : u.owner_score >= 50
-                                    ? 'bg-amber-100 text-amber-800 border-amber-200 font-bold'
-                                    : 'bg-rose-100 text-rose-800 border-rose-200 font-bold'
+                                      ? 'bg-amber-100 text-amber-800 border-amber-200 font-bold'
+                                      : 'bg-rose-100 text-rose-800 border-rose-200 font-bold'
                                 }
                               >
                                 {u.owner_score}/100
@@ -1604,8 +1620,8 @@ export default function DailyPlannerPage() {
                             (r.tasks && r.tasks.length > 0)
                               ? r.tasks
                               : (analytics.recent_tasks || []).filter(
-                                  (t) => t.user_id === r.user_id && t.plan_date === r.report_date
-                                );
+                                (t) => t.user_id === r.user_id && t.plan_date === r.report_date
+                              );
                           if (reportTasks.length === 0) return null;
                           return (
                             <details open className="rounded-md border bg-muted/20 px-3 py-2 text-xs">
@@ -1643,12 +1659,12 @@ export default function DailyPlannerPage() {
                                           t.status === 'COMPLETED'
                                             ? 'bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px]'
                                             : t.status === 'PARTIAL'
-                                            ? 'bg-amber-100 text-amber-800 border-amber-200 text-[10px]'
-                                            : t.status === 'NOT_DONE'
-                                            ? 'bg-rose-100 text-rose-800 border-rose-200 text-[10px]'
-                                            : t.status === 'IN_PROGRESS'
-                                            ? 'bg-blue-100 text-blue-800 border-blue-200 text-[10px]'
-                                            : 'text-[10px]'
+                                              ? 'bg-amber-100 text-amber-800 border-amber-200 text-[10px]'
+                                              : t.status === 'NOT_DONE'
+                                                ? 'bg-rose-100 text-rose-800 border-rose-200 text-[10px]'
+                                                : t.status === 'IN_PROGRESS'
+                                                  ? 'bg-blue-100 text-blue-800 border-blue-200 text-[10px]'
+                                                  : 'text-[10px]'
                                         }
                                       >
                                         {t.status}

@@ -778,7 +778,7 @@ const MyTerritory: React.FC = () => {
       <LedgerModal
         isOpen={ledgerOpen}
         onClose={() => setLedgerOpen(false)}
-        partyCode={ledgerTarget}
+        defaultSearch={ledgerTarget}
       />
     </div>
   );

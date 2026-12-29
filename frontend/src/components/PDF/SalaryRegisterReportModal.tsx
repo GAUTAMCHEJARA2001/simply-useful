@@ -101,7 +101,7 @@ export const SalaryRegisterReportModal: React.FC<SalaryRegisterReportModalProps>
     const filename = `SALARY_REGISTER_REPORT_${(month || 'MONTH').toUpperCase().replace('-', '_')}.pdf`;
 
     try {
-      const opt = {
+      const opt: any = {
         margin: [8, 8, 8, 8],
         filename,
         image: { type: 'jpeg', quality: 0.98 },

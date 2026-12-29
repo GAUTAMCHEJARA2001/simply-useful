@@ -57,7 +57,7 @@ export const CategoriesTab: React.FC = () => {
           columns={['Name']}
           rows={filtered.map(c => [c.name])}
           onEdit={INVENTORY_ROLES.includes(user?.role as any) ? i => { setForm(filtered[i]); setModal(true); } : undefined}
-          onDelete={INVENTORY_ROLES.includes(user?.role as any) ? i => handleDelete(filtered[i].id) : undefined} 
+          onDelete={INVENTORY_ROLES.includes(user?.role as any) ? i => handleDelete(String(filtered[i].id)) : undefined} 
         />
       </SafeDataView>
 

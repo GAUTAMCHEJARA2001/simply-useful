@@ -52,6 +52,8 @@ describe('order.adapter test', () => {
     const companyInfo = {
       name: 'KAMLA',
       gst: '24BBBBB0000B1Z6',
+      address: 'Navsari, Gujarat',
+      contact: '9999999999',
     };
 
     const result = adaptOrderToPrintable(rawOrder, companyInfo, 'SALES ORDER');
@@ -82,7 +84,7 @@ describe('order.adapter test', () => {
         { productName: 'D (12%)', qty: 2, rate: 500, tax_percent: 12 },
       ],
     };
-    const result = adaptOrderToPrintable(rawOrder, { name: 'Co', gst: '27BBBBB0000B1Z6' }, 'SALES ORDER');
+    const result = adaptOrderToPrintable(rawOrder, { name: 'Co', gst: '27BBBBB0000B1Z6', address: 'Navsari', contact: '9999999999' }, 'SALES ORDER');
     expect(result.taxes).toHaveLength(2);
     const gst5 = result.taxes.find(t => t.taxPercent === 5);
     const gst12 = result.taxes.find(t => t.taxPercent === 12);

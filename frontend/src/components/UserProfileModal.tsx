@@ -230,7 +230,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ open, onOpen
                 )}
               </div>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5 truncate">
-                {user.email} &middot; {user.companyName || user.tenantName || 'Organization Staff'}
+                {user.email} &middot; {user.companyName || (user as any).tenantName || 'Organization Staff'}
               </DialogDescription>
             </div>
           </div>
@@ -336,7 +336,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ open, onOpen
                   <div className="p-2.5 rounded-lg bg-card border border-border/60">
                     <span className="text-muted-foreground block text-[10px] font-semibold uppercase">Company Organization</span>
                     <span className="font-semibold text-foreground block truncate mt-0.5">
-                      {user.companyName || user.tenantName || 'Main Organization'}
+                      {user.companyName || (user as any).tenantName || 'Main Organization'}
                     </span>
                   </div>
 

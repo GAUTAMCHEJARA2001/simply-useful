@@ -161,7 +161,7 @@ export const DashboardTab: React.FC = () => {
   useEffect(() => {
     if (warehouses.length > 0) {
       setDispatchForm(prev => ({ ...prev, warehouseDetails: warehouses[0].name }));
-      setProductionForm(prev => ({ ...prev, warehouseId: warehouses[0].id }));
+      setProductionForm(prev => ({ ...prev, warehouseId: String(warehouses[0].id) }));
     }
   }, [warehouses]);
 
@@ -614,7 +614,7 @@ export const DashboardTab: React.FC = () => {
     const qty = suggestedQty ? Number(suggestedQty) : 100;
     setProductionForm({
       quantity: qty,
-      warehouseId: warehouses[0]?.id || '',
+      warehouseId: String(warehouses[0]?.id || ''),
       remarks: suggestedQty ? `Auto-recommended batch: ${qty} bags based on dynamic sales run-rate & pending demand` : '',
     });
   };
@@ -1338,7 +1338,7 @@ export const DashboardTab: React.FC = () => {
           </CardHeader>
           <CardContent className="p-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {recommendations.map((rec, i) => (
+              {recommendations.map((rec: any, i: number) => (
                 <div key={i} className="p-4 rounded-xl border border-border/60 bg-card/60 flex flex-col justify-between shadow-sm hover:shadow-md transition-all hover:ring-2 hover:ring-primary/10">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-1">

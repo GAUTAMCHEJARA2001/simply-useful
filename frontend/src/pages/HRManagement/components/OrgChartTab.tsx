@@ -4,7 +4,7 @@ import { SafeDataView } from '@/components/SafeDataView';
 import {
   User, ZoomIn, ZoomOut, Maximize, Search, ChevronDown, ChevronRight,
   Building, Phone, Filter, Layers, Network, Minimize2, Check, Sparkles,
-  Users, Briefcase, Eye, ChevronUp
+  Users, Briefcase, Eye, ChevronUp, AlertCircle
 } from 'lucide-react';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { Button } from '@/components/ui/button';

@@ -156,16 +156,17 @@ export interface DirectorDashboardData {
       pending_exp_amount: number;
     };
   };
-  top_margin_products: Array<{
+  top_margin_products?: Array<{
     id: string;
     name: string;
-    code: string;
+    code?: string;
     units_sold: number;
     revenue: number;
     cogs: number;
+    unit_rm_cost?: number;
+    cost_source?: string;
     gross_profit: number;
     margin_pct: number;
-    cost_source?: string;
   }>;
   waterfall: Array<{
     label: string;
@@ -179,18 +180,6 @@ export interface DirectorDashboardData {
     collections: number;
     cogs: number;
     surplus: number;
-  }>;
-  top_margin_products?: Array<{
-    id: string;
-    name: string;
-    code?: string;
-    units_sold: number;
-    revenue: number;
-    cogs: number;
-    unit_rm_cost: number;
-    cost_source: string;
-    gross_profit: number;
-    margin_pct: number;
   }>;
   cogs_audit_skus?: Array<{
     id: string;

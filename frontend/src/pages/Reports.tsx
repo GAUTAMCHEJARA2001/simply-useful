@@ -320,7 +320,7 @@ const Reports: React.FC = () => {
       { key: 'month', label: 'Accounting Period (Month)', sortable: true, align: 'left' },
       { key: 'ordersCount', label: 'Orders volume', sortable: true, align: 'right' },
       { key: 'revenue', label: 'Gross Revenue', sortable: true, align: 'right', render: formatCurrency },
-      ...(isSuperAdmin ? [{ key: 'profit', label: 'Est. Profit (COGS)', sortable: true, align: 'right', render: formatCurrency }] : [])
+      ...(isSuperAdmin ? [{ key: 'profit', label: 'Est. Profit (COGS)', sortable: true, align: 'right' as const, render: formatCurrency }] : [])
     ],
     'sales-analysis': activeSalesView !== 'heatmap' ? salesAnalysisColumns[activeSalesView] : [],
   };

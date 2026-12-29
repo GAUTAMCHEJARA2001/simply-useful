@@ -1014,7 +1014,7 @@ export const DailyTravelPage: React.FC = () => {
           date: todayStr,
           is_unplanned: false,
           visited: false,
-          actual_status: 'PENDING',
+          actual_status: 'PENDING' as const,
         };
         try {
           const resp = await withNetworkRetry(() => travelService.addUnplannedStop(payload));

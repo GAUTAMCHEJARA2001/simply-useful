@@ -204,9 +204,9 @@ export const PayrollTab: React.FC = () => {
 
       {/* Consolidated Master Salary & Calculation Register PDF */}
       <SalaryRegisterReportModal
-        open={salaryRegisterModalOpen}
+        isOpen={salaryRegisterModalOpen}
         onClose={() => setSalaryRegisterModalOpen(false)}
-        payroll={payroll}
+        slips={payroll}
         month={fetchMonth || selectedMonth}
       />
     </div>

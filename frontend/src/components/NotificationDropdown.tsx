@@ -710,7 +710,7 @@ export const NotificationDropdown: React.FC = () => {
     const iconUrl = `${origin}/android-chrome-192x192.png`;
     const badgeUrl = `${origin}/android-chrome-192x192.png`;
 
-    const options: NotificationOptions = {
+    const options: NotificationOptions & { renotify?: boolean; vibrate?: number[] } = {
       body: notif.message,
       icon: iconUrl,
       badge: badgeUrl,

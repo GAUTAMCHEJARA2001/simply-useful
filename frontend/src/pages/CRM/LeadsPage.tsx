@@ -576,16 +576,16 @@ export const LeadsPage: React.FC = () => {
 
       {/* Sync Inquiries Modal */}
       <CRMSyncModal
-        isOpen={syncModalOpen}
+        open={syncModalOpen}
         onClose={() => setSyncModalOpen(false)}
-        onSynced={triggerRefresh}
+        onSuccess={triggerRefresh}
       />
 
       {/* Ledger Modal */}
       <LedgerModal
         isOpen={ledgerOpen}
         onClose={() => setLedgerOpen(false)}
-        partyCode={ledgerTarget}
+        defaultSearch={ledgerTarget}
       />
 
       {/* Add / Edit Prospect Dialog */}

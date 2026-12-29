@@ -52,7 +52,7 @@ export const BrandsTab: React.FC = () => {
           columns={['Name']}
           rows={brands.map(b => [b.name])}
           onEdit={INVENTORY_ROLES.includes(user?.role as any) ? i => { setForm(brands[i]); setModal(true); } : undefined}
-          onDelete={INVENTORY_ROLES.includes(user?.role as any) ? i => handleDelete(brands[i].id) : undefined} 
+          onDelete={INVENTORY_ROLES.includes(user?.role as any) ? i => handleDelete(String(brands[i].id)) : undefined} 
         />
       </SafeDataView>
 

@@ -52,7 +52,7 @@ export const StockLedgerTab: React.FC<{ onViewTransaction?: (type: string, refId
   const { fyBounds } = useFinancialYear();
   const toDateStr = (d: any) => d instanceof Date ? d.toISOString().split('T')[0] : (d || '');
   const [popDateFrom, setPopDateFrom] = useState(toDateStr(fyBounds?.start));
-  const [popDateTo, setPopDateTo] = useState(toDateStr(fyBounds?.end || fyBounds?.endExclusive));
+  const [popDateTo, setPopDateTo] = useState(toDateStr(fyBounds?.endExclusive ? new Date(fyBounds.endExclusive.getTime() - 86400000) : undefined));
   const [popWh, setPopWh] = useState('');
   const [summary, setSummary] = useState({ opening: 0, current: 0 });
   const [auditing, setAuditing] = useState(false);
@@ -93,7 +93,7 @@ export const StockLedgerTab: React.FC<{ onViewTransaction?: (type: string, refId
   useEffect(() => {
     if (fyBounds) {
       setPopDateFrom(toDateStr(fyBounds.start));
-      setPopDateTo(toDateStr(fyBounds.end || fyBounds.endExclusive));
+      setPopDateTo(toDateStr(new Date(fyBounds.endExclusive.getTime() - 86400000)));
     } else {
       setPopDateFrom('');
       setPopDateTo('');

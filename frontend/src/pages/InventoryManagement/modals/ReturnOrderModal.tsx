@@ -11,6 +11,7 @@ interface ReturnOrderModalProps {
   onClose: () => void;
   returnOrder?: any;
   defaultType?: 'Sales Return' | 'Purchase Return';
+  readOnly?: boolean;
 }
 
 const Currency = (v: number | string) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
