@@ -184,28 +184,30 @@ export const CNDiscountManagementPage: React.FC = () => {
 
   // Filtered list
   const fyRequestsList = useMemo(
-    () => filterBySelectedFY(requestsList, (req) => req.created_at || req.invoice_date),
+    () => filterBySelectedFY(requestsList, (req) => req.created_at || (req as any).invoice_date),
     [requestsList, filterBySelectedFY]
   );
 
   const filteredList = useMemo(() => {
-    return fyRequestsList.filter((req) => {
-      if (partyTypeFilter !== 'ALL' && req.party_type !== partyTypeFilter) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const rid = (req.request_id || '').toLowerCase();
-        const pName = (req.party_name || '').toLowerCase();
-        const reason = (req.reason || '').toLowerCase();
-        const inv = (req.invoice_number || '').toLowerCase();
-        const ord = (req.related_order_id || '').toLowerCase();
-        if (!rid.includes(q) && !pName.includes(q) && !reason.includes(q) && !inv.includes(q) && !ord.includes(q)) {
+    return requestsList.filter((req) => {
+      return fyRequestsList.filter((req) => {
+        if (partyTypeFilter !== 'ALL' && req.party_type !== partyTypeFilter) {
           return false;
         }
-      }
-      return true;
-    });
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const rid = (req.request_id || '').toLowerCase();
+          const pName = (req.party_name || '').toLowerCase();
+          const reason = (req.reason || '').toLowerCase();
+          const inv = (req.invoice_number || '').toLowerCase();
+          const ord = (req.related_order_id || '').toLowerCase();
+          if (!rid.includes(q) && !pName.includes(q) && !reason.includes(q) && !inv.includes(q) && !ord.includes(q)) {
+            return false;
+          }
+        }
+        return true;
+      });
+    }, [requestsList, partyTypeFilter, searchQuery]);
   }, [fyRequestsList, partyTypeFilter, searchQuery]);
 
   // Aggregate metrics

@@ -104,7 +104,7 @@ interface LedgerEntry {
   requested_by_name?: string;
   requested_by_role?: string;
   is_manual?: boolean;
-  manual_id?: string | number;
+  manual_id?: string;
 }
 
 interface CNDiscountRequest {
