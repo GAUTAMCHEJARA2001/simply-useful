@@ -23,7 +23,7 @@ export interface RTGSData {
   bankTemplate?: string;
 }
 
-const sanitizeWinAnsi = (value: string): string => {
+export const sanitizeWinAnsi = (value: string): string => {
   return value
     .replace(/₹/g, 'Rs.')
     .replace(/[–—]/g, '-')

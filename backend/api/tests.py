@@ -1226,6 +1226,64 @@ class ProductOpeningStockSyncTests(TenantAwareTestCase):
         self.assertEqual(ledger_res.json()['data']['items'][0]['balance'], 0.0)
 
 
+class EmployeeLedgerSoftDeleteAndAuthTests(TenantAwareTestCase):
+    def test_unauthenticated_ledger_endpoints_rejected_and_soft_delete_with_reason(self):
+        from rest_framework.test import APIClient
+        from api.models import Labour, EmployeeLedger
+
+        unauth = APIClient()
+        self.assertEqual(unauth.get('/api/v1/hr/ledger/1', HTTP_HOST='127.0.0.1').status_code, 401)
+        self.assertEqual(
+            unauth.post('/api/v1/hr/ledger/entry/1/delete', {'reason': 'x'}, format='json', HTTP_HOST='127.0.0.1').status_code,
+            401,
+        )
+
+        admin = User.objects.create(
+            id="usr_hr_ledger_admin", email="hr.ledger@example.com", name="HR Admin",
+            role="SUPERADMIN", active=True, companyid=self.company
+        )
+        emp = Labour.objects.create(
+            name="Test Staff", employee_type="FIXED",
+            companyid=self.company, active=True
+        )
+        sal = EmployeeLedger.objects.create(
+            labourid=emp, transaction_type='SALARY', description='Salary 2026-11', amount=25000.0
+        )
+        dup_pay = EmployeeLedger.objects.create(
+            labourid=emp, transaction_type='PAYMENT', description='Duplicate Payment',
+            amount=-25000.0, payment_mode='BANK_TRANSFER', payment_reference='UTR123'
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        # Missing reason -> 400
+        bad_res = client.post(f'/api/v1/hr/ledger/entry/{dup_pay.id}/delete', {'reason': '   '}, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(bad_res.status_code, 400)
+
+        # Attendance entry cannot be deleted here -> 400
+        att_res = client.post('/api/v1/hr/ledger/entry/att_99/delete', {'reason': 'test'}, format='json', HTTP_HOST='127.0.0.1')
+        self.assertEqual(att_res.status_code, 400)
+
+        # Valid delete with reason -> 200 and excluded from active balance
+        ok_res = client.post(
+            f'/api/v1/hr/ledger/entry/{dup_pay.id}/delete',
+            {'reason': 'Duplicate UTR entry'},
+            format='json',
+            HTTP_HOST='127.0.0.1',
+        )
+        self.assertEqual(ok_res.status_code, 200)
+
+        ledger_res = client.get(f'/api/v1/hr/ledger/{emp.id}', HTTP_HOST='127.0.0.1')
+        self.assertEqual(ledger_res.status_code, 200)
+        payload = ledger_res.json()['data']
+        self.assertEqual(payload['current_balance'], 25000.0)
+        self.assertEqual([e['id'] for e in payload['ledger']], [sal.id])
+        self.assertEqual(len(payload['deleted_entries']), 1)
+        self.assertEqual(payload['deleted_entries'][0]['delete_reason'], 'Duplicate UTR entry')
+        self.assertEqual(payload['deleted_entries'][0]['deleted_by'], 'HR Admin')
+
+
 
 
 
