@@ -10,7 +10,9 @@ def subscribe(request):
     """
     Save the push subscription for the logged-in user.
     """
-    subscription = request.data.get('subscription')
+    subscription = request.data.get('subscription') or (
+        request.data if isinstance(request.data, dict) and request.data.get('endpoint') else None
+    )
     if not subscription:
         return send_error('Subscription data is required.', 400)
         
@@ -42,8 +44,8 @@ def unsubscribe(request):
     endpoint = request.data.get('endpoint')
     if not endpoint:
         return send_error('Endpoint is required to unsubscribe.', 400)
-        
-        deleted, _ = PushSubscription.objects.filter(user=request.user, endpoint=endpoint).delete()
+
+    deleted, _ = PushSubscription.objects.filter(user=request.user, endpoint=endpoint).delete()
     if deleted:
         return send_success(None, 'Unsubscribed successfully.', 200)
     else:

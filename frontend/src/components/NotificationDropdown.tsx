@@ -815,8 +815,10 @@ export const NotificationDropdown: React.FC = () => {
       if (sub) {
         const subJson = sub.toJSON();
         await api.post('/webpush/subscribe', {
-          endpoint: subJson.endpoint,
-          keys: subJson.keys,
+          subscription: {
+            endpoint: subJson.endpoint,
+            keys: subJson.keys,
+          },
         });
       }
     } catch (e) {
