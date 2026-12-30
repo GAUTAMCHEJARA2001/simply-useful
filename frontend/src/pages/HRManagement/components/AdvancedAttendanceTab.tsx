@@ -44,7 +44,9 @@ export const AdvancedAttendanceTab: React.FC = () => {
   });
 
   const filteredEmployees = useMemo(() => {
-    let result = employees.filter((emp: any) => emp.employee_type !== 'NONE');
+    let result = employees.filter(
+      (emp: any) => emp.active !== false && emp.is_active !== false && emp.employee_type !== 'NONE'
+    );
     
     if (filterType !== 'ALL') {
       result = result.filter((emp: any) => emp.employee_type === filterType);
