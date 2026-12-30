@@ -1145,6 +1145,43 @@ def hr_ledger_delete(request, entry_id):
         'deleted_at': entry.deleted_at.isoformat() if entry.deleted_at else None,
     }, 'Ledger entry deleted successfully')
 
+
+@api_view(['GET'])
+def hr_deleted_ledger_entries(request):
+    company_id = _get_company_id(request)
+    qs = EmployeeLedger.objects.filter(is_deleted=True).select_related('labourid')
+    if company_id:
+        qs = qs.filter(labourid__companyid_id=company_id)
+
+    labour_id = request.GET.get('labour_id')
+    if labour_id:
+        qs = qs.filter(labourid_id=labour_id)
+
+    qs = qs.order_by('-deleted_at', '-created_at')
+
+    entries = [
+        {
+            'id': d.id,
+            'labour_id': str(d.labourid_id),
+            'employee_name': d.labourid.name if d.labourid else 'Unknown',
+            'employee_code': getattr(d.labourid, 'employee_id', '') or '',
+            'department': getattr(d.labourid, 'department', '') or '',
+            'designation': getattr(d.labourid, 'designation', '') or '',
+            'date': d.date.strftime('%Y-%m-%d') if hasattr(d.date, 'strftime') else str(d.date),
+            'type': d.transaction_type,
+            'description': d.description,
+            'amount': d.amount,
+            'reference_id': d.reference_id,
+            'payment_mode': d.payment_mode or '',
+            'payment_reference': d.payment_reference or '',
+            'delete_reason': d.delete_reason or '',
+            'deleted_by': d.deleted_by or '',
+            'deleted_at': d.deleted_at.isoformat() if d.deleted_at else None,
+        }
+        for d in qs
+    ]
+    return send_success(entries, 'Deleted ledger entries fetched')
+
 @api_view(['POST'])
 def hr_ledger_payment(request):
     data = request.data

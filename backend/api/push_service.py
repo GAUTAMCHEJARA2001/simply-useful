@@ -7,7 +7,7 @@ from .models import PushSubscription
 def _send_push_sync(user_id, title, body, data=None):
     """Execute Web Push delivery synchronously inside a background thread."""
     try:
-        from pywebpush import webpush, WebPushException
+        from pywebpush import webpush, WebPushException  # type: ignore[import-not-found]
     except ImportError:
         print("Web Push skipped: pywebpush is not installed.")
         return False

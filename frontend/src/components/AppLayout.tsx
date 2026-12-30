@@ -111,6 +111,7 @@ const navItems: NavItem[] = [
   { label: 'Spend & Bill Approvals', path: '/hr/manage?tab=expenses', icon: Receipt, feature: 'view_inventory_dashboard', domain: 'HR', subgroup: 'Attendance & Operations', description: 'Staff reimbursement approvals' },
   { label: 'Leave Management', path: '/hr/manage?tab=leaves', icon: CalendarCheck, feature: 'view_inventory_dashboard', domain: 'HR', subgroup: 'Attendance & Operations', description: 'Leave approvals & holiday tracker' },
   { label: 'Employee Ledger', path: '/hr/manage?tab=ledger', icon: Wallet, feature: 'view_inventory_dashboard', domain: 'HR', subgroup: 'Payroll & Statutory', description: 'Staff advance salary & running balances' },
+  { label: 'Deleted Ledger Entries', path: '/hr/deleted-ledger', icon: Trash2, feature: 'view_inventory_dashboard', domain: 'HR', subgroup: 'Payroll & Statutory', description: 'Audit trail of deleted employee ledger entries & reasons' },
   { label: 'Payroll & Slips', path: '/hr/manage?tab=payroll', icon: FileBarChart, feature: 'view_inventory_dashboard', domain: 'HR', subgroup: 'Payroll & Statutory', description: 'Salary calculations & payslip generation' },
   { label: 'HR Config', path: '/hr/manage?tab=config', icon: FileText, feature: 'view_inventory_dashboard', domain: 'HR', subgroup: 'Payroll & Statutory', description: 'HR policy settings & compliance parameters' },
 

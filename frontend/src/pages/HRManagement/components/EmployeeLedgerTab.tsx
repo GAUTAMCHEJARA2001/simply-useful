@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   useHREmployees,
   useEmployeeLedger,
@@ -47,6 +48,7 @@ import { Send } from 'lucide-react';
 const Currency = (v: number) => `₹${Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const EmployeeLedgerTab: React.FC = () => {
+  const navigate = useNavigate();
   const { data: employees = [] } = useHREmployees();
   const [selectedEmpId, setSelectedEmpId] = useState<string>('');
   const [hideNonSalaried, setHideNonSalaried] = useState(true);
@@ -908,58 +910,23 @@ export const EmployeeLedgerTab: React.FC = () => {
               </table>
             </div>
 
-            {/* Deleted Ledger Entries Audit Section */}
+            {/* Deleted Ledger Entries Link to Dedicated Page */}
             {ledgerData?.deleted_entries && ledgerData.deleted_entries.length > 0 && (
-              <details className="border border-rose-200 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/10 rounded-lg p-3">
-                <summary className="cursor-pointer text-xs font-bold text-rose-700 dark:text-rose-400 flex items-center gap-2 select-none">
+              <div className="border border-rose-200 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/10 rounded-lg px-3 py-2 flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-2">
                   <Trash2 className="w-3.5 h-3.5" />
-                  Deleted Ledger Entries ({ledgerData.deleted_entries.length})
-                </summary>
-                <div className="mt-3 overflow-x-auto border border-rose-200/70 dark:border-rose-900/40 rounded-md bg-background">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-muted/60 text-muted-foreground uppercase text-[10px] border-b">
-                      <tr>
-                        <th className="py-2 px-3">Date</th>
-                        <th className="py-2 px-3">Type</th>
-                        <th className="py-2 px-3">Particulars</th>
-                        <th className="py-2 px-3 text-right">Amount</th>
-                        <th className="py-2 px-3">Deletion Reason</th>
-                        <th className="py-2 px-3">Deleted By</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/50">
-                      {ledgerData.deleted_entries.map((d: any) => (
-                        <tr key={d.id} className="text-muted-foreground">
-                          <td className="py-2 px-3 font-mono whitespace-nowrap">{d.date}</td>
-                          <td className="py-2 px-3 whitespace-nowrap">
-                            <Badge variant="outline" className="text-[10px] line-through">{d.type}</Badge>
-                          </td>
-                          <td className="py-2 px-3">
-                            <div className="line-through text-foreground/70">{d.description}</div>
-                            {d.payment_reference && (
-                              <div className="text-[10px]">Ref: {d.payment_reference}</div>
-                            )}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono whitespace-nowrap">
-                            {Currency(Math.abs(d.amount))} {d.amount < 0 ? '(Dr)' : '(Cr)'}
-                          </td>
-                          <td className="py-2 px-3 font-medium text-rose-700 dark:text-rose-400">
-                            {d.delete_reason || '—'}
-                          </td>
-                          <td className="py-2 px-3 whitespace-nowrap text-[11px]">
-                            <div>{d.deleted_by || 'Admin'}</div>
-                            {d.deleted_at && (
-                              <div className="text-[10px] text-muted-foreground">
-                                {new Date(d.deleted_at).toLocaleString('en-IN')}
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
+                  {ledgerData.deleted_entries.length} deleted ledger {ledgerData.deleted_entries.length === 1 ? 'entry' : 'entries'} for this employee
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate('/hr/deleted-ledger')}
+                  className="h-7 text-xs font-semibold border-rose-300 text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40 cursor-pointer"
+                >
+                  View Deleted Ledger Page →
+                </Button>
+              </div>
             )}
           </div>
         </>

@@ -58,6 +58,7 @@ const HRDashboard = safeLazy(() => import("./pages/HRDashboard"), "HRDashboard")
 const InventoryDashboard = safeLazy(() => import("./pages/InventoryDashboard"), "InventoryDashboard");
 const InventoryManagement = safeLazy(() => import('@/pages/InventoryManagement'), "InventoryManagement");
 const HRManagement = safeLazy(() => import('@/pages/HRManagement'), "HRManagement");
+const DeletedLedgerEntriesPage = safeLazy(() => import('@/pages/HRManagement/DeletedLedgerEntriesPage'), "DeletedLedgerEntriesPage");
 const DispatchOrderPage = safeLazy(() => import('@/pages/DispatchOrderPage'), "DispatchOrderPage");
 const WarehouseManagement = safeLazy(() => import("./pages/WarehouseManagement"), "WarehouseManagement");
 const VisitTracking = safeLazy(() => import("./pages/VisitTracking"), "VisitTracking");
@@ -302,6 +303,7 @@ const App = () => {
                       {/* HR Module */}
                       <Route path="/hr" element={<Navigate to="/hr/manage" replace />} />
                       <Route path="/hr/manage" element={<ProtectedRoute allowedRoles={['SUPERADMIN', 'ADMIN', 'HR']}><HRManagement /></ProtectedRoute>} />
+                      <Route path="/hr/deleted-ledger" element={<ProtectedRoute allowedRoles={['SUPERADMIN', 'ADMIN', 'HR']}><DeletedLedgerEntriesPage /></ProtectedRoute>} />
                       <Route path="/hr/rtgs-hub" element={<ProtectedRoute allowedRoles={['SUPERADMIN', 'ADMIN', 'HR', 'INVENTORY']}><BankRtgsHubPage /></ProtectedRoute>} />
                       <Route path="/finance/rtgs-hub" element={<ProtectedRoute allowedRoles={['SUPERADMIN', 'ADMIN', 'HR', 'INVENTORY']}><BankRtgsHubPage /></ProtectedRoute>} />
 
