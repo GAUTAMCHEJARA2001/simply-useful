@@ -11,3 +11,4 @@ google-auth-httplib2>=0.2.0
 google-auth-oauthlib>=1.2.0
 cloudinary>=1.44.0
 django-cloudinary-storage>=0.3.0
+pywebpush>=2.0.0
