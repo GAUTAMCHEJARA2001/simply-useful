@@ -1,4 +1,30 @@
 // Native notification bridge imported by the generated PWA service worker.
+// Native notification bridge imported by the generated PWA service worker.
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (e) {
+    payload = { title: 'Simply Useful Alert', body: event.data ? event.data.text() : '' };
+  }
+
+  const title = payload.title || 'Simply Useful';
+  const targetUrl = (payload.data && payload.data.url) || payload.url || '/';
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: payload.body || 'You have a new update.',
+      icon: payload.icon || '/android-chrome-192x192.png',
+      badge: payload.badge || '/android-chrome-192x192.png',
+      tag: payload.tag || 'kamla-push-notification',
+      renotify: true,
+      requireInteraction: false,
+      vibrate: [200, 100, 200],
+      data: { ...(payload.data || {}), url: targetUrl },
+    })
+  );
+});
+
 self.addEventListener('message', (event) => {
   if (!event.data || event.data.type !== 'SHOW_NOTIFICATION') return;
 

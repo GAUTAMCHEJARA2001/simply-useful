@@ -145,6 +145,10 @@ export const NotificationDropdown: React.FC = () => {
 
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
   const [rtgsRequests, setRtgsRequests] = useState<any[]>([]);
+  const [cnRequests, setCnRequests] = useState<any[]>([]);
+  const [ledgerRequests, setLedgerRequests] = useState<any[]>([]);
+  const [pendingPayments, setPendingPayments] = useState<any[]>([]);
+  const [plannerTasks, setPlannerTasks] = useState<any[]>([]);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 440, maxHeight: 600 });
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -206,6 +210,36 @@ export const NotificationDropdown: React.FC = () => {
     } catch (e) {
       // Endpoint may be role-restricted
     }
+
+    try {
+      const cnRes = await api.get('/parties/cn-requests?status=PENDING');
+      if (cnRes.data?.success && Array.isArray(cnRes.data.data)) {
+        setCnRequests(cnRes.data.data);
+      }
+    } catch (e) {}
+
+    try {
+      const lrRes = await api.get('/busy/ledger-requests?status=PENDING');
+      if (lrRes.data?.success && Array.isArray(lrRes.data.data)) {
+        setLedgerRequests(lrRes.data.data);
+      }
+    } catch (e) {}
+
+    try {
+      const payRes = await api.get('/payments');
+      const rawPays = payRes.data?.results || payRes.data?.data || payRes.data || [];
+      if (Array.isArray(rawPays)) {
+        setPendingPayments(rawPays.filter((p: any) => (p.status || '').toUpperCase() === 'PENDING'));
+      }
+    } catch (e) {}
+
+    try {
+      const planRes = await api.get('/planner/day');
+      const tasks = planRes.data?.data?.tasks;
+      if (Array.isArray(tasks)) {
+        setPlannerTasks(tasks);
+      }
+    } catch (e) {}
   };
 
   useEffect(() => {
@@ -531,7 +565,79 @@ export const NotificationDropdown: React.FC = () => {
       });
     }
 
-    // 6. Broadcasts for target roles
+    // 6. New Pages: CN & Discount Requests, Ledger Requests, Payment Verifications & Daily Planner
+    if (role === 'ADMIN' || role === 'SUPERADMIN' || role === 'ACCOUNTS') {
+      cnRequests.slice(0, 10).forEach((cn: any) => {
+        const amt = Number(cn.amount || 0).toLocaleString('en-IN');
+        list.push({
+          id: `cn-pending-${cn.id}`,
+          title: `Credit Note / Discount Request`,
+          message: `${cn.party_name || 'Party'} · ₹${amt} (${cn.request_type || 'CN'}) awaiting review.`,
+          date: cn.created_at || new Date().toISOString(),
+          icon: Receipt,
+          color: 'text-purple-600 bg-purple-500/10 dark:text-purple-400 dark:bg-purple-950/50',
+          link: '/finance/cn-requests',
+          actionLabel: 'Review CN Request',
+          category: 'alerts',
+          priority: 'high',
+          badgeLabel: 'CN / DISCOUNT'
+        });
+      });
+
+      ledgerRequests.slice(0, 10).forEach((lr: any) => {
+        list.push({
+          id: `ledger-req-pending-${lr.id}`,
+          title: `Party Ledger Request`,
+          message: `${lr.party_name || 'Party'} (${lr.document_type || 'Ledger'}) requested by ${lr.requested_by_name || 'Sales'}.`,
+          date: lr.requested_at || new Date().toISOString(),
+          icon: ClipboardList,
+          color: 'text-cyan-600 bg-cyan-500/10 dark:text-cyan-400 dark:bg-cyan-950/50',
+          link: '/admin/ledger-requests',
+          actionLabel: 'Fulfill Request',
+          category: 'general',
+          priority: 'normal',
+          badgeLabel: 'LEDGER REQ'
+        });
+      });
+
+      pendingPayments.slice(0, 10).forEach((p: any) => {
+        const amt = Number(p.amount || 0).toLocaleString('en-IN');
+        list.push({
+          id: `payment-verify-${p.id}`,
+          title: `Payment Verification Pending`,
+          message: `₹${amt} from ${p.partyName || p.party_name || 'Party'} via ${p.paymentMode || p.payment_mode || 'Bank'}.`,
+          date: p.createdAt || p.created_at || new Date().toISOString(),
+          icon: Receipt,
+          color: 'text-emerald-600 bg-emerald-500/10 dark:text-emerald-400 dark:bg-emerald-950/50',
+          link: '/admin/payments',
+          actionLabel: 'Verify Payment',
+          category: 'alerts',
+          priority: 'high',
+          badgeLabel: 'PAYMENT'
+        });
+      });
+    }
+
+    plannerTasks
+      .filter((t: any) => ['PLANNED', 'IN_PROGRESS'].includes((t.status || '').toUpperCase()))
+      .slice(0, 5)
+      .forEach((t: any) => {
+        list.push({
+          id: `planner-task-${t.id}`,
+          title: t.assigned_by_name ? `Assigned Task: ${t.title}` : `Today's Plan: ${t.title}`,
+          message: `${t.category || 'GENERAL'} · Priority: ${t.priority || 'MEDIUM'}${t.assigned_by_name ? ` (by ${t.assigned_by_name})` : ''}`,
+          date: t.created_at || new Date().toISOString(),
+          icon: ClipboardList,
+          color: 'text-indigo-600 bg-indigo-500/10 dark:text-indigo-400 dark:bg-indigo-950/50',
+          link: '/planner',
+          actionLabel: 'Open Planner',
+          category: 'general',
+          priority: t.priority === 'HIGH' ? 'high' : 'normal',
+          badgeLabel: 'DAILY PLAN'
+        });
+      });
+
+    // 7. Broadcasts for target roles
     broadcasts.forEach(b => {
       if (b.targetRole === 'ALL' || b.targetRole.toUpperCase() === role) {
         list.push({
@@ -560,7 +666,7 @@ export const NotificationDropdown: React.FC = () => {
     });
 
     return list;
-  }, [user, orders, visits, products, expenses, broadcasts, rtgsRequests, role]);
+  }, [user, orders, visits, products, expenses, broadcasts, rtgsRequests, cnRequests, ledgerRequests, pendingPayments, plannerTasks, role]);
 
   // Undismissed notifications
   const activeNotifications = useMemo(() => {
@@ -676,6 +782,54 @@ export const NotificationDropdown: React.FC = () => {
     return 'default';
   });
 
+  const ensureWebPushSubscribed = useCallback(async () => {
+    if (
+      typeof window === 'undefined' ||
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window) ||
+      !('Notification' in window) ||
+      Notification.permission !== 'granted' ||
+      !user
+    ) {
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const keyRes = await api.get('/webpush/vapid-public-key');
+        const publicKey = keyRes.data?.data?.publicKey;
+        if (!publicKey) return;
+        const padding = '='.repeat((4 - (publicKey.length % 4)) % 4);
+        const base64 = (publicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        const applicationServerKey = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; i++) {
+          applicationServerKey[i] = rawData.charCodeAt(i);
+        }
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey,
+        });
+      }
+      if (sub) {
+        const subJson = sub.toJSON();
+        await api.post('/webpush/subscribe', {
+          endpoint: subJson.endpoint,
+          keys: subJson.keys,
+        });
+      }
+    } catch (e) {
+      console.warn('Web Push subscription skipped:', e);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (permissionStatus === 'granted' && user) {
+      ensureWebPushSubscribed();
+    }
+  }, [permissionStatus, user, ensureWebPushSubscribed]);
+
   const requestNotificationPermission = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       toast({
@@ -689,9 +843,10 @@ export const NotificationDropdown: React.FC = () => {
       const res = await Notification.requestPermission();
       setPermissionStatus(res);
       if (res === 'granted') {
+        await ensureWebPushSubscribed();
         toast({
           title: '🔔 Device Alerts Activated',
-          description: 'Notifications will now trigger your device alert tone & banners.',
+          description: 'Notifications will now arrive even when the app is closed.',
         });
         showNativeNotification({
           id: `welcome-alert-${Date.now()}`,
