@@ -274,7 +274,7 @@ export const NotificationDropdown: React.FC = () => {
               date: o.date || (o as any).createdAt || new Date().toISOString(),
               icon,
               color,
-              link: '/orders',
+              link: '/sales/orders',
               actionLabel: 'View Order',
               category: 'orders',
               priority,
@@ -325,7 +325,7 @@ export const NotificationDropdown: React.FC = () => {
             color: isUrgent
               ? 'text-rose-600 bg-rose-500/10 dark:text-rose-400 dark:bg-rose-950/50'
               : 'text-indigo-600 bg-indigo-500/10 dark:text-indigo-400 dark:bg-indigo-950/50',
-            link: '/inventory/dashboard',
+            link: '/inventory',
             actionLabel: 'Pack & Send',
             category: 'dispatches',
             priority: isUrgent ? 'urgent' : 'high',
@@ -353,7 +353,7 @@ export const NotificationDropdown: React.FC = () => {
           });
         } else if (stock <= min) {
           list.push({
-            id: `inventory-low-stock-${p.id}-${stock}`,
+            id: `inventory-low-stock-${p.id}`,
             title: `Low Stock: ${p.name}`,
             message: `Only ${stock} units remaining in inventory (Threshold: ${min}).`,
             date: new Date().toISOString(),
@@ -469,7 +469,7 @@ export const NotificationDropdown: React.FC = () => {
           date: r.created_at || new Date().toISOString(),
           icon: Receipt,
           color: 'text-amber-600 bg-amber-500/10 dark:text-amber-400 dark:bg-amber-950/50',
-          link: '/bank-rtgs',
+          link: '/finance/rtgs-hub',
           actionLabel: 'Review RTGS',
           category: 'alerts',
           priority: 'urgent',
@@ -488,7 +488,7 @@ export const NotificationDropdown: React.FC = () => {
           date: r.reviewed_at || r.created_at || new Date().toISOString(),
           icon: CheckCircle2,
           color: 'text-emerald-600 bg-emerald-500/10 dark:text-emerald-400 dark:bg-emerald-950/50',
-          link: '/bank-rtgs',
+          link: '/finance/rtgs-hub',
           actionLabel: 'Download Bank File',
           category: 'general',
           priority: 'high',
@@ -505,7 +505,7 @@ export const NotificationDropdown: React.FC = () => {
           date: r.reviewed_at || r.created_at || new Date().toISOString(),
           icon: AlertTriangle,
           color: 'text-rose-600 bg-rose-500/10 dark:text-rose-400 dark:bg-rose-950/50',
-          link: '/bank-rtgs',
+          link: '/finance/rtgs-hub',
           actionLabel: 'Check RTGS',
           category: 'alerts',
           priority: 'urgent',
@@ -522,7 +522,7 @@ export const NotificationDropdown: React.FC = () => {
           date: r.reviewed_at || r.created_at || new Date().toISOString(),
           icon: CheckCircle2,
           color: 'text-blue-600 bg-blue-500/10 dark:text-blue-400 dark:bg-blue-950/50',
-          link: '/bank-rtgs',
+          link: '/finance/rtgs-hub',
           actionLabel: 'View in Bank Hub',
           category: 'general',
           priority: 'normal',
@@ -560,7 +560,7 @@ export const NotificationDropdown: React.FC = () => {
     });
 
     return list;
-  }, [user, orders, visits, products, expenses, broadcasts, role]);
+  }, [user, orders, visits, products, expenses, broadcasts, rtgsRequests, role]);
 
   // Undismissed notifications
   const activeNotifications = useMemo(() => {
@@ -606,22 +606,31 @@ export const NotificationDropdown: React.FC = () => {
   }, [filterScope, unreadNotifications, activeNotifications]);
 
   const markAsRead = (id: string) => {
-    const updated = Array.from(new Set([...readIds, id]));
-    writeStoredIds(READ_STORAGE_KEY, updated);
-    setReadIds(updated);
+    setReadIds(prev => {
+      const updated = Array.from(new Set([...prev, id]));
+      writeStoredIds(READ_STORAGE_KEY, updated);
+      return updated;
+    });
+    writeStoredIds(ALERTED_STORAGE_KEY, [...readStoredIds(ALERTED_STORAGE_KEY), id]);
   };
 
   const markAsUnread = (id: string) => {
-    const updated = readIds.filter(item => item !== id);
-    writeStoredIds(READ_STORAGE_KEY, updated);
-    setReadIds(updated);
+    setReadIds(prev => {
+      const updated = prev.filter(item => item !== id);
+      writeStoredIds(READ_STORAGE_KEY, updated);
+      return updated;
+    });
   };
 
   const markAllAsRead = () => {
     const allActiveIds = activeNotifications.map(n => n.id);
-    const updated = Array.from(new Set([...readIds, ...allActiveIds]));
-    writeStoredIds(READ_STORAGE_KEY, updated);
-    setReadIds(updated);
+    setReadIds(prev => {
+      const updated = Array.from(new Set([...prev, ...allActiveIds]));
+      writeStoredIds(READ_STORAGE_KEY, updated);
+      return updated;
+    });
+    writeStoredIds(ALERTED_STORAGE_KEY, [...readStoredIds(ALERTED_STORAGE_KEY), ...allActiveIds]);
+    setActiveBanner(null);
     toast({
       title: '✓ All Marked as Read',
       description: 'Your unread notifications have been cleared.',
@@ -629,16 +638,23 @@ export const NotificationDropdown: React.FC = () => {
   };
 
   const dismissNotification = (id: string) => {
-    const updated = Array.from(new Set([...dismissedIds, id]));
-    writeStoredIds(DISMISSED_STORAGE_KEY, updated);
-    setDismissedIds(updated);
+    setDismissedIds(prev => {
+      const updated = Array.from(new Set([...prev, id]));
+      writeStoredIds(DISMISSED_STORAGE_KEY, updated);
+      return updated;
+    });
+    writeStoredIds(ALERTED_STORAGE_KEY, [...readStoredIds(ALERTED_STORAGE_KEY), id]);
   };
 
   const dismissAll = () => {
     const allActiveIds = activeNotifications.map(n => n.id);
-    const updated = Array.from(new Set([...dismissedIds, ...allActiveIds]));
-    writeStoredIds(DISMISSED_STORAGE_KEY, updated);
-    setDismissedIds(updated);
+    setDismissedIds(prev => {
+      const updated = Array.from(new Set([...prev, ...allActiveIds]));
+      writeStoredIds(DISMISSED_STORAGE_KEY, updated);
+      return updated;
+    });
+    writeStoredIds(ALERTED_STORAGE_KEY, [...readStoredIds(ALERTED_STORAGE_KEY), ...allActiveIds]);
+    setActiveBanner(null);
     toast({
       title: 'Notifications Cleared',
       description: 'All notifications have been removed.',
@@ -799,7 +815,7 @@ export const NotificationDropdown: React.FC = () => {
 
     const previousAlertedIds = readStoredIds(ALERTED_STORAGE_KEY);
     const newNotifs = activeNotifications.filter(
-      n => !previousAlertedIds.includes(n.id)
+      n => !previousAlertedIds.includes(n.id) && !readIds.includes(n.id)
     );
 
     if (newNotifs.length > 0) {
@@ -1246,7 +1262,7 @@ export const NotificationDropdown: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
-                  navigate('/inventory/dashboard');
+                  navigate('/inventory');
                 }}
                 className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-0.5"
               >
@@ -1258,7 +1274,7 @@ export const NotificationDropdown: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
-                  navigate('/orders');
+                  navigate('/sales/orders');
                 }}
                 className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-0.5"
               >
