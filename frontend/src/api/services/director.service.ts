@@ -168,6 +168,15 @@ export interface DirectorDashboardData {
     gross_profit: number;
     margin_pct: number;
   }>;
+  category_sales?: Array<{
+    category: string;
+    revenue: number;
+    cogs: number;
+    gross_profit: number;
+    units_sold: number;
+    sku_count: number;
+    share_pct: number;
+  }>;
   waterfall: Array<{
     label: string;
     amount: number;

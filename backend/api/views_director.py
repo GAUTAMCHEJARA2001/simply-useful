@@ -335,9 +335,11 @@ def director_boardroom_command_center(request):
     # 3. Product Valuation Map & Fast In-Memory Product Map
     cost_map_by_id, cost_map_by_name = compute_product_warehouse_costs(company_id=company_id)
 
-    prods_qs = Product.objects.select_related('unitid').filter(companyid_id=company_id) if company_id else Product.objects.select_related('unitid').all()
+    prods_qs = Product.objects.select_related('unitid', 'categoryid').filter(companyid_id=company_id) if company_id else Product.objects.select_related('unitid', 'categoryid').all()
     prod_map = {}
+    prod_by_id = {}
     for p in prods_qs:
+        prod_by_id[p.id] = p
         if p.name:
             prod_map[p.name.strip().lower()] = p
             prod_map[p.name] = p
@@ -433,6 +435,7 @@ def director_boardroom_command_center(request):
         counted_order_ids = set()
         total_items_sold = 0
         top_sku_map = {}
+        category_map = {}
 
         def _accumulate_line(pid, prod, net_qty, price, raw_qty, item_total):
             nonlocal gross_rev, total_rm_cogs, uncosted_rev, total_items_sold
@@ -449,6 +452,25 @@ def director_boardroom_command_center(request):
             unit_cogs, cost_source = _lookup_unit_cogs(pid, prod)
             line_cogs = round(net_qty * unit_cogs, 2)
             total_rm_cogs += line_cogs
+
+            resolved_prod = prod or prod_by_id.get(pid)
+            cat_name = (
+                resolved_prod.categoryid.name
+                if (resolved_prod and getattr(resolved_prod, 'categoryid', None))
+                else 'Uncategorized'
+            )
+            if cat_name not in category_map:
+                category_map[cat_name] = {
+                    'category': cat_name,
+                    'revenue': 0.0,
+                    'cogs': 0.0,
+                    'units_sold': 0,
+                    'sku_ids': set(),
+                }
+            category_map[cat_name]['revenue'] += line_revenue
+            category_map[cat_name]['cogs'] += line_cogs
+            category_map[cat_name]['units_sold'] += int(net_qty)
+            category_map[cat_name]['sku_ids'].add(pid)
 
             if cost_source == 'UNCOSTED':
                 uncosted_rev += line_revenue
@@ -531,7 +553,7 @@ def director_boardroom_command_center(request):
             counted_order_ids.add(ord_obj.id)
             gross_rev += _accumulate_order_items(ord_obj)
 
-        return gross_rev, total_rm_cogs, len(counted_order_ids), total_items_sold, list(top_sku_map.values()), uncosted_rev, len(uncosted_skus)
+        return gross_rev, total_rm_cogs, len(counted_order_ids), total_items_sold, list(top_sku_map.values()), uncosted_rev, len(uncosted_skus), category_map
 
     def _calc_actual_rm_consumed(p_start_dt, p_end_dt):
         """Actual factory raw material consumed (Stocktransaction CONSUMED * FIFO/WAC cost)."""
@@ -575,8 +597,23 @@ def director_boardroom_command_center(request):
             item['total_val'] = round(item['total_val'], 2)
         return cons_kg, cons_val, items_sorted, len(cons_by_prod)
 
-    gross_sales, _, order_count, units_sold, sku_breakdown, uncosted_sales, _ = _calc_period_sales_and_cogs(start_dt, end_dt)
-    prev_gross_sales, _, prev_order_count, _, _, _, _ = _calc_period_sales_and_cogs(prev_start_dt, prev_end_dt)
+    gross_sales, _, order_count, units_sold, sku_breakdown, uncosted_sales, _, raw_category_map = _calc_period_sales_and_cogs(start_dt, end_dt)
+    prev_gross_sales, _, prev_order_count, _, _, _, _, _ = _calc_period_sales_and_cogs(prev_start_dt, prev_end_dt)
+
+    category_sales = []
+    for cat_data in raw_category_map.values():
+        cat_rev = round(cat_data['revenue'], 2)
+        cat_cogs = round(cat_data['cogs'], 2)
+        category_sales.append({
+            'category': cat_data['category'],
+            'revenue': cat_rev,
+            'cogs': cat_cogs,
+            'gross_profit': round(cat_rev - cat_cogs, 2),
+            'units_sold': cat_data['units_sold'],
+            'sku_count': len(cat_data['sku_ids']),
+            'share_pct': round((cat_rev / gross_sales) * 100, 1) if gross_sales > 0 else 0.0,
+        })
+    category_sales.sort(key=lambda x: x['revenue'], reverse=True)
     today_cons_kg, today_cons_val, today_cons_items, today_cons_mat_count = _calc_actual_rm_consumed(start_dt, end_dt)
     rm_consumption = today_cons_val
     uncosted_sku_count = 0
@@ -804,7 +841,7 @@ def director_boardroom_command_center(request):
         m_end_d = datetime.date(y, m, calendar.monthrange(y, m)[1])
         m_start_dt, m_end_dt = _ist_day_bounds(m_start_d, m_end_d)
 
-        m_sales, _, _, _, _, _, _ = _calc_period_sales_and_cogs(m_start_dt, m_end_dt)
+        m_sales, _, _, _, _, _, _, _ = _calc_period_sales_and_cogs(m_start_dt, m_end_dt)
         _, m_cogs, _, _ = _calc_actual_rm_consumed(m_start_dt, m_end_dt)
 
         m_rcpts = receipt_base_qs.filter(created_at__range=(m_start_dt, m_end_dt))
@@ -1047,6 +1084,7 @@ def director_boardroom_command_center(request):
             }
         },
         'top_margin_products': top_5_margin_skus,
+        'category_sales': category_sales,
         'cogs_audit_skus': cogs_audit_skus,
         'waterfall': waterfall_breakdown,
         'trend': six_months_trend,

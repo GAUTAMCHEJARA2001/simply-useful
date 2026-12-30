@@ -877,6 +877,82 @@ export const DirectorDashboardPage: React.FC = () => {
 
       </div>
 
+      {/* ── 2B. CATEGORY-WISE SALES BREAKDOWN ── */}
+      <Card className="border border-slate-200 dark:border-slate-800 shadow-sm">
+        <CardHeader className="py-4 px-5 border-b border-border/70 bg-muted/20 flex flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Layers className="w-4 h-4 text-blue-600" />
+            <div>
+              <CardTitle className="text-base font-bold">Category-Wise Sales Breakdown</CardTitle>
+              <p className="text-xs text-muted-foreground">
+                Realized billed revenue, units sold, and revenue share by product category.
+              </p>
+            </div>
+          </div>
+          {data?.category_sales && data.category_sales.length > 0 && (
+            <Badge variant="outline" className="text-xs font-mono">
+              {data.category_sales.length} Categories
+            </Badge>
+          )}
+        </CardHeader>
+        <CardContent className="p-0 overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead>
+              <tr className="bg-muted/40 border-b border-border text-muted-foreground font-semibold text-[10px] uppercase">
+                <th className="px-4 py-2.5">Category</th>
+                <th className="px-3 py-2.5 text-right">SKUs</th>
+                <th className="px-3 py-2.5 text-right">Units Sold</th>
+                <th className="px-4 py-2.5 min-w-[140px]">Revenue Share</th>
+                <th className="px-4 py-2.5 text-right">Gross Sales</th>
+                <th className="px-4 py-2.5 text-right">Est. Margin</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {data?.category_sales && data.category_sales.length > 0 ? (
+                data.category_sales.map((cat, idx) => (
+                  <tr key={cat.category || idx} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-4 py-2.5 font-semibold text-foreground">
+                      {cat.category}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">
+                      {cat.sku_count}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">
+                      {cat.units_sold.toLocaleString('en-IN')}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-blue-600 rounded-full"
+                            style={{ width: `${Math.min(100, Math.max(2, cat.share_pct))}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-[11px] font-semibold w-11 text-right">
+                          {cat.share_pct}%
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono font-bold text-foreground">
+                      {formatCurrency(cat.revenue)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(cat.gross_profit)}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="p-6 text-center text-muted-foreground text-xs">
+                    No category sales data found in the selected period.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+
       {/* ──────────────────────────────────────────────────────────────────────── */}
       {/* ── 3. BRIEF OF OPERATIONS (FACTORY MANUFACTURING & FIELD SALES) ── */}
       {/* ──────────────────────────────────────────────────────────────────────── */}
